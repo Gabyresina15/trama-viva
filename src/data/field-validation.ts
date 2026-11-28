@@ -135,13 +135,13 @@ export const productLearnings: ProductIterationLearning[] = [
 export const externalUsabilityChecks: ExternalUsabilityCheck[] = [
   {
     id: "tx-pieza-01-real-usdc",
-    profile: "Pieza real grabada en móvil (pieza-01) + pago atómico de 2,00 USDC",
+    profile: "Pieza real grabada en vivo (pieza-01 · Fabricio Lizárraga, Salta Capital)",
     pieceTested: "pieza-01",
     completedWithoutHelp: true,
     feedbackQuote:
-      "Audio en vivo (webm/opus) y fotografía persistidos en Vercel Blob, pieza registrada en Soroban Testnet (tx 74de30e1…) y pago de 2,00 USDC ejecutado en el Ledger #5974133 dejando 1,70 USDC en custodia del contrato y 0,30 USDC acreditados a la Sala.",
+      "Relato oral transcripto y traducido por Grok 4.3 ('Mate de madera de roble con calabaza y acero'), sellado en Soroban Testnet (tx cf272b53…) y pago atómico de 2,00 USDC verificable dejando 1,70 USDC en custodia del contrato y 0,30 USDC en la Sala.",
     stellarTestnetTxHash:
-      "0a08f015073baf0d2240d4340bd92a4c4c327ed06673c0ddf8aa03c3285e4d01",
+      "46f4b80da991fa810d80631f9f1840aeae6d04e748f934e06224927538e007a0",
   },
   {
     id: "tx-verificada-usdc-escrow",
