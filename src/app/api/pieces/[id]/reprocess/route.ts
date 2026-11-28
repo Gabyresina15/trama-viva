@@ -59,7 +59,10 @@ export async function POST(
       audioMimeType: audioMedia.mimeType,
       photoBuffer: photoMedia?.buffer,
       photoMimeType: photoMedia?.mimeType,
-      manualCategory: existing.passport.craftMetadata.category,
+      manualCategory:
+        existing.aiSource === "manual_fallback"
+          ? undefined
+          : existing.passport.craftMetadata.category,
     });
 
     const audioSha256 = sha256Hex(audioMedia.buffer);

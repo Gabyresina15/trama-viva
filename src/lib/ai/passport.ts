@@ -106,6 +106,7 @@ async function transcribeWithGrokStt(
 
 async function structurePassportWithLlm(params: {
   transcriptEs: string;
+  hasRealTranscript?: boolean;
   photoBuffer?: Buffer;
   photoMimeType?: string;
   manualCategory?: CraftCategory;
@@ -132,15 +133,20 @@ async function structurePassportWithLlm(params: {
     ? cleanEnv(process.env.XAI_CHAT_MODEL)
     : cleanEnv(process.env.META_CHAT_MODEL);
 
-  const candidateModels = useXai
-    ? Array.from(
-        new Set(
-          [configuredModel, "grok-4.7", "grok-4-fast", "grok-3-mini"].filter(
-            Boolean
-          )
-        )
-      )
-    : [configuredModel || "muse-spark-1.3"];
+  const candidateSpecs: Array<{
+    model: string;
+    reasoningEffort?: "none" | "low";
+  }> = useXai
+    ? [
+        { model: "grok-4.3", reasoningEffort: "none" },
+        { model: "grok-4.7", reasoningEffort: "low" },
+        ...(configuredModel &&
+        configuredModel !== "grok-4.3" &&
+        configuredModel !== "grok-4.7"
+          ? [{ model: configuredModel }]
+          : []),
+      ]
+    : [{ model: configuredModel || "muse-spark-1.3" }];
 
   const systemPrompt = `Sos un archivista cultural del Mercado Artesanal de Salta.
 A partir del relato oral transcripto de un artesano/a (y opcionalmente la foto de la pieza), devolvé EXCLUSIVAMENTE un objeto JSON válido sin bloques markdown.
@@ -204,32 +210,76 @@ Estructura JSON exacta requerida:
 
   const errors: string[] = [];
 
-  for (const model of candidateModels) {
-    // Intenta primero texto puro (ultra rápido y compatible con cualquier modelo) o multimodal si es el primero
-    const payloads = hasPhoto ? [contentParts, userText] : [userText];
+  function normalizeParsedPassport(raw: unknown): unknown {
+    if (!raw || typeof raw !== "object") return raw;
+    const obj = raw as Record<string, unknown>;
+    const meta = (obj.craftMetadata || {}) as Record<string, unknown>;
+    const qc = (obj.qualityCheck || {}) as Record<string, unknown>;
+    const rawCat = String(meta.category || "otro")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim();
+    const validCats = ["textil", "ceramica", "cesteria", "plateria", "madera", "otro"];
+    return {
+      ...obj,
+      craftMetadata: {
+        ...meta,
+        category: validCats.includes(rawCat) ? rawCat : "otro",
+        materials: Array.isArray(meta.materials)
+          ? meta.materials.slice(0, 8).map((m) => String(m).slice(0, 60))
+          : [],
+      },
+      qualityCheck: {
+        isRelevantAudio:
+          typeof qc.isRelevantAudio === "boolean" ? qc.isRelevantAudio : true,
+        audioClarity:
+          qc.audioClarity === "high" ||
+          qc.audioClarity === "medium" ||
+          qc.audioClarity === "low"
+            ? qc.audioClarity
+            : "high",
+        missingCriticalInfo: Array.isArray(qc.missingCriticalInfo)
+          ? qc.missingCriticalInfo.slice(0, 5).map((s) => String(s).slice(0, 100))
+          : [],
+      },
+    };
+  }
+
+  for (const spec of candidateSpecs) {
+    // Si ya tenemos transcripción oral real, enviamos texto puro primero (ultra rápido <3 s); si no hubo voz, enviamos la foto.
+    const payloads =
+      params.hasRealTranscript || !hasPhoto
+        ? [userText]
+        : [contentParts, userText];
     for (const userContent of payloads) {
       try {
+        const reqBody: Record<string, unknown> = {
+          model: spec.model,
+          temperature: 0.15,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userContent },
+          ],
+        };
+        if (spec.reasoningEffort) {
+          reqBody.reasoning_effort = spec.reasoningEffort;
+        }
+
         const res = await fetch(baseUrl, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${apiKey}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            model,
-            temperature: 0.15,
-            response_format: { type: "json_object" },
-            messages: [
-              { role: "system", content: systemPrompt },
-              { role: "user", content: userContent },
-            ],
-          }),
-          signal: AbortSignal.timeout(10000),
+          body: JSON.stringify(reqBody),
+          signal: AbortSignal.timeout(22000),
         });
 
         if (!res.ok) {
           const errText = await res.text().catch(() => "");
-          errors.push(`${model} -> HTTP ${res.status} ${errText.slice(0, 90)}`);
+          errors.push(`${spec.model} -> HTTP ${res.status} ${errText.slice(0, 90)}`);
           continue;
         }
 
@@ -245,19 +295,19 @@ Estructura JSON exacta requerida:
           .replace(/```$/i, "")
           .trim();
 
-        const parsedJson = JSON.parse(cleaned);
+        const parsedJson = normalizeParsedPassport(JSON.parse(cleaned));
         const validated = CulturalPassportSchema.safeParse(parsedJson);
         if (validated.success) {
           return {
             passport: validated.data,
             source: useXai ? "xai_grok" : "meta_ai",
-            modelUsed: model,
+            modelUsed: spec.model,
           };
         }
-        errors.push(`${model} -> zod_validation_failed`);
+        errors.push(`${spec.model} -> zod_validation_failed`);
       } catch (e) {
         errors.push(
-          `${model} -> ${e instanceof Error ? e.message : "llm_error"}`
+          `${spec.model} -> ${e instanceof Error ? e.message : "llm_error"}`
         );
       }
     }
@@ -378,6 +428,7 @@ export async function extractCulturalPassport(
       transcriptEs:
         transcript ||
         "Relato oral breve grabado junto a la pieza artesanal; describir con fidelidad lo visible en la fotografía sin inventar nombres propios.",
+      hasRealTranscript: Boolean(transcript),
       photoBuffer: input.photoBuffer,
       photoMimeType: input.photoMimeType,
       manualCategory: input.manualCategory,
