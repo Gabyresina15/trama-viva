@@ -134,6 +134,16 @@ export const productLearnings: ProductIterationLearning[] = [
 
 export const externalUsabilityChecks: ExternalUsabilityCheck[] = [
   {
+    id: "tx-pieza-01-real-usdc",
+    profile: "Pieza real grabada en móvil (pieza-01) + pago atómico de 2,00 USDC",
+    pieceTested: "pieza-01",
+    completedWithoutHelp: true,
+    feedbackQuote:
+      "Audio en vivo (webm/opus) y fotografía persistidos en Vercel Blob, pieza registrada en Soroban Testnet (tx 74de30e1…) y pago de 2,00 USDC ejecutado en el Ledger #5974133 dejando 1,70 USDC en custodia del contrato y 0,30 USDC acreditados a la Sala.",
+    stellarTestnetTxHash:
+      "0a08f015073baf0d2240d4340bd92a4c4c327ed06673c0ddf8aa03c3285e4d01",
+  },
+  {
     id: "tx-verificada-usdc-escrow",
     profile: "Prueba E2E verificada en Stellar Testnet (2,00 USDC reales de Circle)",
     pieceTested: "pieza-demo-telar",

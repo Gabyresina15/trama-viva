@@ -73,13 +73,27 @@ export async function POST(
     });
     const passportHashHex = sha256Hex(canonicalPackageJson);
 
-    const chainResult = await registerPieceBridge({
-      pieceId: existing.id,
-      passportHashHex,
-      artisanBps: existing.artisanBps,
-      salaAddress: existing.salaAddress,
-      artisanAddress: existing.artisanAddress,
-    });
+    const alreadyRegisteredOnTestnet =
+      existing.chainMode === "soroban_testnet" &&
+      existing.passportHashHex === passportHashHex &&
+      /^C[A-Z2-7]{55}$/.test(existing.contractId) &&
+      existing.registrationTxHash.length === 64;
+
+    const chainResult = alreadyRegisteredOnTestnet
+      ? {
+          txHash: existing.registrationTxHash,
+          contractId: existing.contractId,
+          explorerTxUrl: existing.explorerTxUrl,
+          explorerContractUrl: existing.explorerContractUrl,
+          chainMode: "soroban_testnet" as const,
+        }
+      : await registerPieceBridge({
+          pieceId: existing.id,
+          passportHashHex,
+          artisanBps: existing.artisanBps,
+          salaAddress: existing.salaAddress,
+          artisanAddress: existing.artisanAddress,
+        });
 
     const updatedRecord: PieceRecord = {
       ...existing,

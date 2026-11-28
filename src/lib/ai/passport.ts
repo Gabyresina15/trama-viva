@@ -71,9 +71,10 @@ async function transcribeWithGrokStt(
       const form = new FormData();
       const uint8 = new Uint8Array(audioBuffer);
       const blob = new Blob([uint8], { type: cleanMime });
-      form.append("file", blob, `relato.${ext}`);
+      // En docs.x.ai los campos model/language DEBEN preceder al campo file en multipart/form-data
       form.append("model", model);
       form.append("language", "es");
+      form.append("file", blob, `relato.${ext}`);
 
       const res = await fetch(url, {
         method: "POST",
@@ -371,10 +372,12 @@ export async function extractCulturalPassport(
     if (sttRes.errorHint) diagnostics.sttErrorHint = sttRes.errorHint;
   }
 
-  if (transcript && (diagnostics.hasXaiKey || diagnostics.hasMetaKey)) {
+  if ((transcript || input.photoBuffer) && (diagnostics.hasXaiKey || diagnostics.hasMetaKey)) {
     diagnostics.llmAttempted = true;
     const structured = await structurePassportWithLlm({
-      transcriptEs: transcript,
+      transcriptEs:
+        transcript ||
+        "Relato oral breve grabado junto a la pieza artesanal; describir con fidelidad lo visible en la fotografía sin inventar nombres propios.",
       photoBuffer: input.photoBuffer,
       photoMimeType: input.photoMimeType,
       manualCategory: input.manualCategory,
