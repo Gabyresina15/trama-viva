@@ -17,7 +17,7 @@ En el **Mercado Artesanal de Salta** (Av. San Martín 2555, Salta Capital) convi
 1. **Pérdida de memoria oral:** quien compra o recibe la artesanía como regalo nunca escucha la voz, el origen ni el tiempo de labor de su autora.
 2. **Fricción de cobro y liquidación:** un turista extranjero sin cuenta bancaria argentina ni CUIT no puede usar alias locales (Mercado Pago), y en ventas intermediadas la artesana del interior suele no contar con cuenta en dólares ni liquidación transparente e inmediata.
 
-Con **Trama Viva**, registrar una pieza toma menos de 45 segundos: una foto y un audio corto de 20 segundos generan un **Pasaporte Cultural Trilingüe (`ES / EN / PT`)** sellado criptográficamente (`SHA-256`) en **Soroban**, publicado en una ficha web que se abre desde cualquier celular sin instalar extensiones.
+Con **Trama Viva**, registrar una pieza toma menos de 45 segundos: una foto y un audio corto de 20 segundos generan un **Pasaporte Cultural Trilingüe (`ES / EN / PT`)** sellado criptográficamente (`SHA-256`) en **Soroban**, enlazado a una etiqueta QR lista para escanear desde cualquier celular sin instalar extensiones.
 
 ---
 
@@ -28,8 +28,8 @@ A partir de nuestro relevamiento tarifario real y la mentoría de negocio durant
 1. **Convivencia inteligente de rieles (cuándo Mercado Pago y cuándo Stellar):**
    - Para pagos chicos en pesos de clientes argentinos, el mostrador mantiene su QR local de Mercado Pago (`0,97 %` con dinero en cuenta).
    - **Stellar entra donde los rieles locales pierden o no llegan:** cobros a turistas que operan USDC o frente al **`~10,9 %` de descuento total que sufren las tarjetas de crédito extranjeras**, más aportes/encargos internacionales post-venta cuando la artesanía viaja o se entrega como regalo. Al acumular el `85 %` en el contrato Soroban, la artesana retira montos consolidados mediante rampas/Anchors de bajo spread (`~0,4 % – 1 %`) en lugar de perder margen en comisiones fijas mínimas.
-2. **Por qué la Sala / Asociación adopta Trama Viva:**
-   - En Salta el problema principal reportado en el Mercado Artesanal es la baja conversión (*"el turista recorre, conoce, pero compra muy poco"*, Rosa Girón, julio 2026). La ficha con la voz real del creador y desglose de impacto aumenta la decisión de compra y le liquida a la Sala su **`15 %` en el acto**, sumándole además ingresos pasivos sobre reconocimientos y encargos posteriores desde el exterior y resolviendo sin planillas manuales la rendición de cuentas hacia socios del interior.
+2. **Por qué la Sala / Asociación adopta las etiquetas:**
+   - En Salta el problema principal reportado en el Mercado Artesanal es la baja conversión (*"el turista recorre, conoce, pero compra muy poco"*, Rosa Girón, julio 2026). La etiqueta con la voz real del creador y desglose de impacto aumenta la decisión de compra y le liquida a la Sala su **`15 %` en el acto**, sumándole además ingresos pasivos sobre reconocimientos y encargos posteriores desde el exterior y resolviendo sin planillas manuales la rendición de cuentas hacia socios del interior.
 3. **Arquitectura institucional realista en Salta (Actores comerciales vs. Aval estatal):**
    - **Usuarios comerciales directos:** las **Asociaciones y Cooperativas concesionarias del Mercado Artesanal** (ej. *Caykus, Caimanta, La Estación*, adjudicatarias exclusivas por pliego provincial en modo `85/15` desde `/sala`) y los **feriantes productores de Paseo de los Poetas y Balcarce** (regidos por la **Ordenanza Municipal N° 14.456**, operando en modo `100 % directo` sin retención).
    - **Aliados de sello patrimonial (sin manejo de fondos públicos):** la **Secretaría de Cultura de la Provincia** (autoridad del **Registro Provincial de Artesanos — Ley N° 7.237 / Decreto N° 2.260/04**) y la **Casa de la Cultura** utilizan el sello `SHA-256` + N.º de Carnet para certificar autenticidad contra la reventa industrial y activar cédulas museográficas habladas, sin que Tesorería estatal toque criptoactivos.
@@ -68,7 +68,7 @@ Consultamos **Stellar Raven** para evaluar si convenía resolver el reparto medi
 - **Para la Sala Colectiva / Asociación del Mercado Artesanal:**
   - Recibe automáticamente su porcentaje de sostenimiento en el mismo bloque y ofrece un certificado cultural vivo que eleva el valor percibido de cada pieza auténtica frente a imitaciones industriales.
 - **Para el comprador o turista extranjero:**
-  - Abre la ficha de la pieza en su teléfono, escucha la voz original subtitulada en **español, inglés o portugués**, conoce la técnica y materiales reales, y envía USDC en segundos viendo exactamente en un recibo público auditable adónde llegó cada centavo.
+  - Escanea el QR con la cámara normal de su teléfono, escucha la voz original subtitulada en **español, inglés o portugués**, conoce la técnica y materiales reales, y envía USDC en segundos viendo exactamente en un recibo público auditable adónde llegó cada centavo.
 
 ---
 

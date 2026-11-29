@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { QrCodeSvg } from "@/components/QrCodeSvg";
 import {
   DEMO_ACCOUNTS,
   DemoAccount,
@@ -14,6 +15,8 @@ import {
   stroopsToUsdcString,
   toCreatorSlug,
 } from "@/lib/types/trama";
+
+const PRODUCTION_BASE_URL = "https://trama-viva-cjwf.vercel.app";
 
 interface PendingStatus {
   artisanAddress: string;
@@ -56,6 +59,8 @@ export default function SalaDashboardPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<EditDraft | null>(null);
+  const [qrModalPiece, setQrModalPiece] = useState<PieceRecord | null>(null);
+  const [qrCopied, setQrCopied] = useState(false);
   const [showDemoSeedsInCrud, setShowDemoSeedsInCrud] = useState(false);
   const [demoAccount, setDemoAccount] = useState<DemoAccount | null>(null);
 
@@ -225,7 +230,7 @@ export default function SalaDashboardPage() {
       if (!res.ok || !json.ok) {
         throw new Error(json.error || "No se pudo eliminar la pieza");
       }
-      setFeedback(`Pieza ${pieceId} eliminada correctamente.`);
+      setFeedback(`Etiqueta ${pieceId} liberada correctamente.`);
       await reloadAll();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Error al eliminar");
@@ -422,6 +427,16 @@ export default function SalaDashboardPage() {
                     {item.totalUsdc} USDC
                   </p>
                   <div className="mt-0.5 flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQrCopied(false);
+                        setQrModalPiece(item.piece);
+                      }}
+                      className="cursor-pointer text-[11px] font-semibold text-[#A64429] underline"
+                    >
+                      Mostrar QR
+                    </button>
                     <Link
                       href={`/p/${item.piece.id}`}
                       className="text-[11px] font-medium text-[#57493E] underline"
@@ -467,6 +482,74 @@ export default function SalaDashboardPage() {
           </div>
         </div>
       </section>
+
+      {/* Modal real para ver/escanear/copiar el código QR de una pieza sin salir del Panel */}
+      {qrModalPiece && (
+        <section className="rounded-3xl border-2 border-[#A64429] bg-white p-6 text-center shadow-md">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-left">
+              <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#A64429]">
+                Etiqueta QR Lista para Escanear · {qrModalPiece.id}
+              </span>
+              <h3 className="font-serif text-2xl font-semibold text-[#1F1916]">
+                {qrModalPiece.passport.craftMetadata.title}
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setQrModalPiece(null)}
+              className="cursor-pointer rounded-full border border-[#D8C8B4] px-3.5 py-1.5 text-xs font-semibold text-[#2E241E] hover:border-[#1F1916]"
+            >
+              Cerrar QR ✕
+            </button>
+          </div>
+
+          <div className="my-4 inline-flex flex-col items-center rounded-2xl border-2 border-dashed border-[#BFA992] bg-[#FBF8F3] px-6 py-5">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#8C5B3E]">
+              TRAMA VIVA · SALTA
+            </span>
+            <div className="my-2.5 rounded-xl border border-[#DED2C2] bg-white p-2.5">
+              <QrCodeSvg
+                value={`${PRODUCTION_BASE_URL}/p/${qrModalPiece.id}`}
+                margin={2}
+                errorCorrectionLevel="M"
+                fgColor="#1F1916"
+                bgColor="#FFFFFF"
+                title={`Código QR para ${qrModalPiece.id}`}
+                className="h-48 w-48"
+              />
+            </div>
+            <span className="font-mono text-xs font-semibold text-[#1F1916]">
+              {qrModalPiece.id}
+            </span>
+          </div>
+
+          <p className="font-mono text-xs text-[#5B4C40]">
+            {PRODUCTION_BASE_URL}/p/{qrModalPiece.id}
+          </p>
+
+          <div className="mt-4 flex flex-wrap justify-center gap-2.5 text-xs">
+            <button
+              type="button"
+              onClick={async () => {
+                await navigator.clipboard.writeText(
+                  `${PRODUCTION_BASE_URL}/p/${qrModalPiece.id}`
+                );
+                setQrCopied(true);
+              }}
+              className="cursor-pointer rounded-full bg-[#A64429] px-4 py-2 font-semibold text-white hover:bg-[#8C361E]"
+            >
+              {qrCopied ? "✓ Enlace QR copiado" : "Copiar enlace del QR"}
+            </button>
+            <Link
+              href={`/p/${qrModalPiece.id}`}
+              className="rounded-full border border-[#1F1916] px-4 py-2 font-semibold text-[#1F1916] hover:bg-[#1F1916] hover:text-white"
+            >
+              Abrir ficha del comprador →
+            </Link>
+          </div>
+        </section>
+      )}
 
       {/* Mensajes de estado CRUD */}
       {feedback && (
@@ -569,6 +652,16 @@ export default function SalaDashboardPage() {
                   </div>
 
                   <div className="flex flex-wrap gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQrCopied(false);
+                        setQrModalPiece(piece);
+                      }}
+                      className="cursor-pointer rounded-full border border-[#1F1916] bg-[#FBF8F3] px-3 py-1.5 font-semibold text-[#1F1916] hover:bg-[#1F1916] hover:text-white"
+                    >
+                      📱 Ver QR
+                    </button>
                     <Link
                       href={`/p/${piece.id}`}
                       className="rounded-full border border-[#D8C8B4] px-3 py-1.5 font-medium text-[#2E241E] hover:border-[#1F1916]"

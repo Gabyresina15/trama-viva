@@ -30,7 +30,7 @@ export async function GET(
   const piece = await getPieceById(id);
   if (!piece) {
     return NextResponse.json(
-      { error: `La pieza "${id}" todavía no tiene una historia grabada.` },
+      { error: `La etiqueta "${id}" todavía no tiene una historia grabada.` },
       { status: 404 }
     );
   }

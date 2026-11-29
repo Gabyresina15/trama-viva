@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
+import { QrCodeSvg } from "@/components/QrCodeSvg";
 import {
   CraftCategory,
   PIECE_SUBCATEGORIES,
@@ -291,7 +292,7 @@ function CrearFormInner() {
       <div className="mx-auto max-w-xl px-4 py-8 sm:py-12">
         <div className="rounded-3xl border border-[#2B5B44]/40 bg-[#FBF8F3] p-6 shadow-sm sm:p-8">
           <div className="inline-flex items-center gap-2 rounded-full bg-[#E9F2EC] px-3 py-1 text-xs font-semibold text-[#1E4432]">
-            ✓ Relato sellado · Pieza {createdPiece.id} publicada
+            ✓ Relato sellado · Etiqueta {createdPiece.id} lista
           </div>
 
           <h1 className="mt-3 font-serif text-3xl font-semibold text-[#1F1916]">
@@ -312,8 +313,19 @@ function CrearFormInner() {
 
           <div className="mt-5 flex flex-col items-center rounded-2xl border border-[#DED2C2] bg-white p-5 text-center">
             <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#8C5B3E]">
-              Enlace público de la pieza
+              Probá el escaneo celular a celular
             </span>
+            <div className="mt-3 rounded-xl border border-[#E6DACB] bg-white p-2">
+              <QrCodeSvg
+                value={publicUrl}
+                margin={2}
+                errorCorrectionLevel="M"
+                fgColor="#1F1916"
+                bgColor="#FFFFFF"
+                title={`Código QR para ${createdPiece.id}`}
+                className="h-44 w-44"
+              />
+            </div>
             <p className="mt-2.5 break-all font-mono text-[11px] text-[#5B4C40]">
               {publicUrl}
             </p>
@@ -612,7 +624,7 @@ function CrearFormInner() {
         >
           {submitting
             ? "Procesando voz y sellando en Stellar…"
-            : "Guardar historia y publicar pieza"}
+            : "Guardar historia y activar etiqueta QR"}
         </button>
       </form>
     </div>

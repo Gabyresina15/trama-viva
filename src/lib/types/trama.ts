@@ -123,7 +123,7 @@ export const SPLIT_PRESETS: Record<SplitPresetId, SplitPresetDefinition> = {
     id: "artesano_directo",
     label: "Puesto Directo + Fondo Común (95 % / 5 %)",
     shortDescription:
-      "95 % directo a quien atiende y produce + 5 % al fondo cultural común de la feria.",
+      "95 % directo a quien atiende y produce + 5 % al fondo cultural común de etiquetas y feria.",
     artisanRoleLabel: "Artesano/a creador/a",
     salaRoleLabel: "Fondo común de sala y feria",
     artisanBps: 9500,

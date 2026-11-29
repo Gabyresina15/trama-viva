@@ -32,6 +32,9 @@ type UiCopy = {
   captions: string;
   translationNote: string;
   shareGift: string;
+  showQrButton: string;
+  qrModalTitle: string;
+  closeQrModal: string;
   giftMessage: string;
   giftFallback: string;
   giftCopied: string;
@@ -62,10 +65,10 @@ export const UI_COPY: Record<Language, UiCopy> = {
     language: "Idioma de la página",
     loading: "Cargando relato de la pieza…",
     loadError: "No pudimos cargar el relato de esta pieza. Volvé a intentarlo.",
-    tag: (id) => `Pieza ${id}`,
-    unlinkedTitle: "Esta pieza todavía no tiene un relato grabado",
+    tag: (id) => `Etiqueta ${id}`,
+    unlinkedTitle: "Esta etiqueta está libre para vincular una pieza",
     unlinkedDescription:
-      "Sacale una foto a la artesanía y grabá 20 segundos con la voz de quien la creó para publicar su ficha.",
+      "Sacale una foto a la artesanía y grabá 20 segundos con la voz de quien la creó para activar este código QR.",
     recordVoice: (id) => `Grabar la voz de ${id} ahora →`,
     createdBy: (name) => `Creada por ${name}`,
     viewCreatorStorefront: "Ver vitrina del creador →",
@@ -83,6 +86,9 @@ export const UI_COPY: Record<Language, UiCopy> = {
     captions: "Relato / Subtítulos",
     translationNote: "Traducción curada a partir de la grabación original en español.",
     shareGift: "¿Es para regalar? Compartir historia y voz",
+    showQrButton: "Ver código QR",
+    qrModalTitle: "Etiqueta QR de esta pieza",
+    closeQrModal: "Cerrar",
     giftMessage:
       "Te regalo esta pieza artesanal de Salta. Escuchá su historia en la voz de quien la hizo:",
     giftFallback: "Copiar mensaje o abrir WhatsApp",
@@ -132,10 +138,10 @@ export const UI_COPY: Record<Language, UiCopy> = {
     language: "Page language",
     loading: "Loading this piece’s story…",
     loadError: "We couldn’t load this piece’s story. Please try again.",
-    tag: (id) => `Piece ${id}`,
-    unlinkedTitle: "This piece doesn’t have a recorded story yet",
+    tag: (id) => `Tag ${id}`,
+    unlinkedTitle: "This tag is ready to link to a piece",
     unlinkedDescription:
-      "Take a photo of the piece and record 20 seconds of its maker speaking to publish its page.",
+      "Take a photo of the piece and record 20 seconds of its maker speaking to activate this QR code.",
     recordVoice: (id) => `Record the voice for ${id} now →`,
     createdBy: (name) => `Made by ${name}`,
     viewCreatorStorefront: "View maker’s pieces →",
@@ -153,6 +159,9 @@ export const UI_COPY: Record<Language, UiCopy> = {
     captions: "Story / Captions",
     translationNote: "Curated translation from the original Spanish recording.",
     shareGift: "Giving it as a gift? Share the story and voice",
+    showQrButton: "Show QR code",
+    qrModalTitle: "QR Tag for this piece",
+    closeQrModal: "Close",
     giftMessage:
       "This handmade Salta piece is a gift for you. Hear its story in the maker’s own voice:",
     giftFallback: "Copy message or open WhatsApp",
@@ -199,10 +208,10 @@ export const UI_COPY: Record<Language, UiCopy> = {
     language: "Idioma da página",
     loading: "Carregando a história da peça…",
     loadError: "Não conseguimos carregar a história desta peça. Tente novamente.",
-    tag: (id) => `Peça ${id}`,
-    unlinkedTitle: "Esta peça ainda não tem uma história gravada",
+    tag: (id) => `Etiqueta ${id}`,
+    unlinkedTitle: "Esta etiqueta está pronta para vincular a uma peça",
     unlinkedDescription:
-      "Tire uma foto da peça e grave 20 segundos da voz de quem a criou para publicar a página dela.",
+      "Tire uma foto da peça e grave 20 segundos da voz de quem a criou para ativar este código QR.",
     recordVoice: (id) => `Gravar agora a voz para ${id} →`,
     createdBy: (name) => `Criada por ${name}`,
     viewCreatorStorefront: "Ver vitrine do criador →",
@@ -220,6 +229,9 @@ export const UI_COPY: Record<Language, UiCopy> = {
     captions: "História / Legendas",
     translationNote: "Tradução curada a partir da gravação original em espanhol.",
     shareGift: "É para presente? Compartilhe a história e a voz",
+    showQrButton: "Ver QR Code",
+    qrModalTitle: "Etiqueta QR desta peça",
+    closeQrModal: "Fechar",
     giftMessage:
       "Esta peça artesanal de Salta é um presente para você. Ouça a história na voz de quem a criou:",
     giftFallback: "Copiar mensagem ou abrir o WhatsApp",
