@@ -13,6 +13,7 @@ type Limits = {
   fee_percent?: number;
 };
 type Transfer = { id: string; url: string; account: string; canSend: boolean; requestedAmount: string };
+type AnchorInfo = Record<Operation, Limits> & { transfer?: Transfer & { operation: Operation } };
 type TransferStatus = {
   status: string;
   amount_in?: string | number | null;
@@ -84,7 +85,14 @@ function RetiroDemo() {
     fetch("/api/anchor", { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error();
-        setInfo(await response.json());
+        const { transfer: activeTransfer, ...limits }: AnchorInfo = await response.json();
+        if (controller.signal.aborted) return;
+        setInfo(limits);
+        if (activeTransfer) {
+          setOperation(activeTransfer.operation);
+          setAmount(activeTransfer.requestedAmount);
+          setTransfer(activeTransfer);
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted) setError("No pudimos consultar el ancla. Recargá la página para reintentar.");

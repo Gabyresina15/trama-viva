@@ -8,8 +8,25 @@ const input = z.object({
   operation: operationSchema,
   amount: amountSchema,
 });
+const sessionTransferSchema = z.object({
+  operation: operationSchema,
+  requestedAmount: amountSchema,
+  account: z.string().regex(/^G[A-Z2-7]{55}$/),
+  url: z.url().refine((value) => new URL(value).origin === "https://anchor-ref-ui-testanchor.stellar.org"),
+});
 const sessionCookie = "sep24-demo";
 const headers = { "Cache-Control": "no-store" };
+
+function resumeTransfer(request: NextRequest) {
+  const [id, token, proof, encoded] = request.cookies.get(sessionCookie)?.value.split(":") ?? [];
+  if (!z.uuid().safeParse(id).success || !token || !encoded) return;
+  try {
+    const transfer = sessionTransferSchema.parse(JSON.parse(Buffer.from(encoded, "base64url").toString()));
+    return { ...transfer, id, canSend: Boolean(proof) };
+  } catch {
+    return;
+  }
+}
 
 export async function GET(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id");
@@ -22,7 +39,9 @@ export async function GET(request: NextRequest) {
       }
       return NextResponse.json(await getArsReference(amount.data), { headers });
     }
-    if (id === null) return NextResponse.json(await getAnchorInfo(), { headers });
+    if (id === null) {
+      return NextResponse.json({ ...await getAnchorInfo(), transfer: resumeTransfer(request) }, { headers });
+    }
     if (!z.uuid().safeParse(id).success) {
       return NextResponse.json({ error: "Identificador inválido." }, { status: 400, headers });
     }
@@ -58,7 +77,10 @@ export async function POST(request: NextRequest) {
       { id: transfer.id, url: transfer.url, account: transfer.account, canSend: Boolean(transfer.paymentProof) },
       { headers },
     );
-    response.cookies.set(sessionCookie, `${transfer.id}:${transfer.token}:${transfer.paymentProof}`, {
+    const sessionTransfer = Buffer.from(JSON.stringify({
+      operation: data.data.operation, requestedAmount: data.data.amount, account: transfer.account, url: transfer.url,
+    } satisfies z.infer<typeof sessionTransferSchema>)).toString("base64url");
+    response.cookies.set(sessionCookie, `${transfer.id}:${transfer.token}:${transfer.paymentProof}:${sessionTransfer}`, {
       httpOnly: true,
       sameSite: "strict",
       secure: request.nextUrl.protocol === "https:",

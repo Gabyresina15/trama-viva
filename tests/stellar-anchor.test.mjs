@@ -22,6 +22,7 @@ test("SEP-24 Testnet starts and tracks USDC deposits and withdrawals", { skip: !
   const infoResponse = await fetch(endpoint);
   assert.equal(infoResponse.status, 200);
   const info = await infoResponse.json();
+  assert.equal(info.transfer, undefined);
 
   for (const operation of ["deposit", "withdraw"]) {
     const limits = info[operation];
@@ -33,12 +34,17 @@ test("SEP-24 Testnet starts and tracks USDC deposits and withdrawals", { skip: !
       body: JSON.stringify({ operation, amount: String(limits.min_amount) }),
     });
     assert.equal(response.status, 200);
-    const { id, url, account, token } = await response.json();
+    const { id, url, account, token, canSend } = await response.json();
     assert.equal(new URL(url).origin, "https://anchor-ref-ui-testanchor.stellar.org");
     assert.match(account, /^G[A-Z2-7]{55}$/);
     assert.equal(token, undefined);
     const setCookie = response.headers.get("set-cookie");
     assert.match(setCookie, /HttpOnly/i);
+    const resumed = await fetch(endpoint, { headers: { Cookie: setCookie.split(";")[0] } });
+    assert.equal(resumed.status, 200);
+    assert.deepEqual((await resumed.json()).transfer, {
+      id, url, account, canSend, operation, requestedAmount: String(limits.min_amount),
+    });
 
     const statusUrl = new URL(endpoint);
     statusUrl.searchParams.set("id", id);
@@ -109,6 +115,14 @@ test("A funded Testnet demo account pays the withdrawal amount confirmed by the 
   assert.match(waiting.withdraw_anchor_account, /^G[A-Z2-7]{55}$/);
   assert.ok(waiting.withdraw_memo);
   assert.equal(waiting.withdraw_memo_type, "id");
+  const reload = await fetch(endpoint, { headers });
+  assert.equal(reload.status, 200);
+  const { transfer: restored } = await reload.json();
+  assert.equal(restored.id, id);
+  assert.equal(restored.operation, "withdraw");
+  assert.equal(restored.requestedAmount, "1.05");
+  assert.equal(restored.canSend, true);
+  assert.deepEqual(await readStatus(), waiting);
   const paid = await pay(headers);
   assert.equal(paid.status, 200);
   const { hash } = await paid.json();
