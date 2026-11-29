@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Bindings generados por `stellar contract bindings typescript`.
+    "packages/**",
   ]),
 ]);
 

@@ -136,7 +136,7 @@ export const paymentRailsComparison: PaymentRailComparison[] = [
 
 export const productLearnings: ProductIterationLearning[] = [
   {
-    title: "1. Alinear incentivos para que la Sala / Tienda quiera adoptar las etiquetas",
+    title: "1. Alinear incentivos para que la Sala / Tienda quiera adoptar Trama Viva",
     source: "Mentoría de producto y modelo de negocio con Darío Sánchez (BAF × Stellar)",
     observation:
       "Si el sistema se presenta solo como 'sacarle el dinero al local en el acto para dárselo al productor', el comerciante que administra el mostrador pierde flujo de caja y frena la implementación.",

@@ -35,7 +35,7 @@ export const DEMO_ACCOUNTS: Record<DemoRole, DemoAccount> = {
     role: "mostrador",
     title: "Vendedor de Mostrador",
     personOrEntity: "Puesto de Admisión · Sala Colectiva",
-    subtitle: "Carga rápida de voz y etiquetas QR en menos de 45 segundos",
+    subtitle: "Carga rápida de foto y voz en menos de 45 segundos",
     email: "mostrador@caykus-salta.org.ar",
     password: "MostradorQR2026!",
     defaultRedirect: "/crear",
