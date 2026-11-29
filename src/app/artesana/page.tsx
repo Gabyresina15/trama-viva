@@ -2,6 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import {
+  DEMO_ACCOUNTS,
+  DemoAccount,
+  getStoredDemoAccount,
+  setStoredDemoRole,
+} from "@/lib/auth/demo-auth";
 
 interface PendingStatus {
   artisanAddress: string;
@@ -26,6 +32,7 @@ export default function ArtesanaClaimPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ClaimResult | null>(null);
+  const [demoAccount, setDemoAccount] = useState<DemoAccount | null>(null);
 
   async function refreshPendingBalance() {
     setLoadingBalance(true);
@@ -40,6 +47,9 @@ export default function ArtesanaClaimPage() {
 
   useEffect(() => {
     let active = true;
+    const syncAuth = () => setDemoAccount(getStoredDemoAccount());
+    const authTimer = window.setTimeout(syncAuth, 0);
+    window.addEventListener("trama-auth-change", syncAuth);
     fetch("/api/claim", { cache: "no-store" })
       .then((res) => res.json() as Promise<{ status?: PendingStatus }>)
       .then((data) => {
@@ -50,6 +60,8 @@ export default function ArtesanaClaimPage() {
       });
     return () => {
       active = false;
+      window.clearTimeout(authTimer);
+      window.removeEventListener("trama-auth-change", syncAuth);
     };
   }, []);
 
@@ -74,6 +86,34 @@ export default function ArtesanaClaimPage() {
   return (
     <div className="mx-auto max-w-xl px-4 py-8 sm:py-12">
       <div className="rounded-3xl border border-[#D8C8B4] bg-[#FBF8F3] p-6 shadow-sm sm:p-8">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E3D6C5] bg-white px-3.5 py-2.5 text-xs">
+          {demoAccount?.role === "artesana" ? (
+            <>
+              <span className="font-semibold text-[#1E4432]">
+                ✓ Sesión activa: {demoAccount.personOrEntity} (Ley 7.237 #SAL-1042)
+              </span>
+              <Link
+                href="/creador/fabricio-lizarraga"
+                className="font-semibold text-[#A64429] underline"
+              >
+                Ver mi vitrina pública →
+              </Link>
+            </>
+          ) : (
+            <>
+              <span className="text-[#57493E]">
+                Demo Jurado · Perfil creador listo:
+              </span>
+              <button
+                type="button"
+                onClick={() => setStoredDemoRole("artesana")}
+                className="cursor-pointer rounded-full bg-[#1F1916] px-3 py-1 font-semibold text-white hover:bg-[#382E28]"
+              >
+                Ingresar 1 clic como {DEMO_ACCOUNTS.artesana.personOrEntity} →
+              </button>
+            </>
+          )}
+        </div>
         <span className="inline-block rounded-full bg-[#EFE6D8] px-3 py-1 text-[11px] font-medium uppercase tracking-wider text-[#6E5B4B]">
           Custodia sin intermediarios · Soroban
         </span>

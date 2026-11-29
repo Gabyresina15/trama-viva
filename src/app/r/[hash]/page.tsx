@@ -92,9 +92,18 @@ function ReceiptVerificationInner() {
     <div className="mx-auto max-w-xl px-4 py-8 sm:py-12">
       <div className="rounded-3xl border border-[#2B5B44]/40 bg-[#FBF8F3] p-6 shadow-sm sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E9F2EC] px-3 py-1 text-xs font-semibold text-[#1E4432]">
-            ✓ Comprobante público verificable
-          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E9F2EC] px-3 py-1 text-xs font-semibold text-[#1E4432]">
+              ✓ Comprobante público verificable
+            </span>
+            {receipt?.paymentKind && (
+              <span className="rounded-full border border-[#D8C8B4] bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#5B4C40]">
+                {receipt.paymentKind === "compra"
+                  ? "🛍️ Compra de pieza"
+                  : "💛 Donación / Reconocimiento"}
+              </span>
+            )}
+          </div>
           <span className="font-mono text-[11px] text-[#6B5B4E]">
             {data.liveChain.foundOnTestnet
               ? `Ledger #${data.liveChain.ledger} · Stellar Testnet`

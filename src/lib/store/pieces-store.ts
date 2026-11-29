@@ -505,6 +505,12 @@ export async function updatePieceMetadata(
   const updated: PieceRecord = {
     ...existing,
     isDemoSeed: false,
+    suggestedPriceUsdc:
+      patch.suggestedPriceUsdc === null
+        ? undefined
+        : patch.suggestedPriceUsdc !== undefined
+        ? patch.suggestedPriceUsdc
+        : existing.suggestedPriceUsdc,
     artisanRegistryId:
       patch.artisanRegistryId === null
         ? undefined
@@ -626,6 +632,48 @@ export async function deletePieceById(id: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export async function getPieceTtsBuffer(
+  id: string,
+  lang: "en" | "pt"
+): Promise<Buffer | null> {
+  const normalized = id.trim().toLowerCase();
+  if (isVercelBlobEnabled()) {
+    const data = await readPrivateBlobBuffer(
+      `pieces/${normalized}/tts_${lang}.mp3`
+    );
+    return data ? data.buffer : null;
+  }
+  const root = await getStorageRoot();
+  try {
+    return await fs.readFile(
+      path.join(root, "pieces", normalized, `tts_${lang}.mp3`)
+    );
+  } catch {
+    return null;
+  }
+}
+
+export async function savePieceTtsBuffer(
+  id: string,
+  lang: "en" | "pt",
+  mp3Buffer: Buffer
+): Promise<void> {
+  const normalized = id.trim().toLowerCase();
+  if (isVercelBlobEnabled()) {
+    await put(`pieces/${normalized}/tts_${lang}.mp3`, mp3Buffer, {
+      access: "private",
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      contentType: "audio/mpeg",
+    });
+    return;
+  }
+  const root = await getStorageRoot();
+  const pieceDir = path.join(root, "pieces", normalized);
+  await fs.mkdir(pieceDir, { recursive: true });
+  await fs.writeFile(path.join(pieceDir, `tts_${lang}.mp3`), mp3Buffer);
 }
 
 export async function appendSupportReceipt(

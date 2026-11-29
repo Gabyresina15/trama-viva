@@ -54,6 +54,7 @@ export async function POST(req: NextRequest) {
       passportHashHex: piece.passportHashHex,
       explorerTxUrl: txResult.explorerTxUrl,
       chainMode: txResult.chainMode,
+      paymentKind: parsed.data.paymentKind || "donacion",
       supporterNote: parsed.data.supporterNote,
     };
 

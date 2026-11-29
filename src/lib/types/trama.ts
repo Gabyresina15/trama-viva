@@ -120,14 +120,19 @@ export const PieceIdSchema = z
     "El ID de pieza debe tener entre 2 y 31 caracteres (a-z, 0-9, - o _)"
   );
 
+export const PaymentKindSchema = z.enum(["compra", "donacion"]);
+export type PaymentKind = z.infer<typeof PaymentKindSchema>;
+
 export const SupportRequestSchema = z.object({
   pieceId: PieceIdSchema,
   amountUsdc: z.number().min(0.5).max(500),
+  paymentKind: PaymentKindSchema.optional(),
   supporterNote: z.string().max(140).optional(),
 });
 
 export const PieceMetadataPatchSchema = z.object({
   title: z.string().min(2).max(120).optional(),
+  suggestedPriceUsdc: z.number().min(1).max(500).nullable().optional(),
   artisanMentionedName: z.string().max(80).nullable().optional(),
   artisanRegistryId: z.string().max(60).nullable().optional(),
   localityOrRegion: z.string().max(120).nullable().optional(),
@@ -250,6 +255,7 @@ export interface SupportReceiptRecord {
   passportHashHex: string;
   explorerTxUrl: string;
   chainMode: "soroban_testnet" | "preview_local";
+  paymentKind?: PaymentKind;
   supporterNote?: string;
 }
 
@@ -258,6 +264,7 @@ export interface PieceRecord {
   sorobanSymbol: string;
   createdAt: string;
   isDemoSeed?: boolean;
+  suggestedPriceUsdc?: number;
   artisanRegistryId?: string;
   splitPresetId: SplitPresetId;
   artisanBps: number;

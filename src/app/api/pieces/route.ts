@@ -63,9 +63,16 @@ export async function POST(req: NextRequest) {
     const artisanRegistryId =
       (formData.get("artisanRegistryId") as string | null)?.trim() || "";
     const locality = (formData.get("locality") as string | null)?.trim() || "";
+    const rawPrice = Number(
+      ((formData.get("suggestedPriceUsdc") as string | null) || "").replace(",", ".")
+    );
+    const suggestedPriceUsdc =
+      Number.isFinite(rawPrice) && rawPrice >= 1 && rawPrice <= 500
+        ? Math.round(rawPrice * 100) / 100
+        : undefined;
+
     const manualTranscript =
       (formData.get("manualTranscript") as string | null)?.trim() || "";
-
     const audioEntry = formData.get("audio");
     if (!audioEntry || !(audioEntry instanceof Blob) || audioEntry.size === 0) {
       return NextResponse.json(
@@ -135,6 +142,7 @@ export async function POST(req: NextRequest) {
       id: parsedId.data,
       sorobanSymbol: toSorobanPieceSymbol(parsedId.data),
       createdAt: new Date().toISOString(),
+      suggestedPriceUsdc,
       artisanRegistryId: artisanRegistryId || undefined,
       splitPresetId: preset.id,
       artisanBps: preset.artisanBps,

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
+import { HeaderAuthNav } from "@/components/HeaderAuthNav";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -46,32 +47,7 @@ export default function RootLayout({
                 Salta · Memoria Viva
               </span>
             </Link>
-            <nav className="flex flex-wrap items-center gap-2 text-xs font-medium sm:gap-2.5 sm:text-sm">
-              <Link
-                href="/validacion"
-                className="px-1.5 py-1.5 text-[#6B5B4E] underline-offset-4 transition hover:text-[#A64429] hover:underline"
-              >
-                Validación
-              </Link>
-              <Link
-                href="/sala"
-                className="rounded-full border border-[#D4C4B0] bg-[#FBF8F3] px-3 py-1.5 text-[#4B3E35] transition hover:border-[#A64429] hover:text-[#A64429]"
-              >
-                Panel Sala
-              </Link>
-              <Link
-                href="/artesana"
-                className="rounded-full border border-[#D4C4B0] px-3 py-1.5 text-[#4B3E35] transition hover:border-[#A64429] hover:text-[#A64429]"
-              >
-                Mis cobros
-              </Link>
-              <Link
-                href="/crear"
-                className="rounded-full bg-[#A64429] px-3.5 py-1.5 text-[#FDF9F3] shadow-sm transition hover:bg-[#8C361E]"
-              >
-                + Grabar pieza
-              </Link>
-            </nav>
+            <HeaderAuthNav />
           </div>
         </header>
 
