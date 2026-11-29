@@ -44,17 +44,22 @@ Una base de datos tradicional puede almacenar un archivo de audio, pero **no pue
 
 ### Decisión de arquitectura validada con Stellar Raven (`Trustless Work V1` vs. `Soroban + USDC SAC`)
 
-Consultamos **Stellar Raven** para evaluar si convenía resolver el reparto mediante *Trustless Work V1 (multi-release)* o construir `TramaVivaContract` sobre el **SAC oficial de Circle USDC**. El análisis arrojó dos razones técnicas determinantes para nuestra arquitectura:
+Consultamos **Stellar Raven** para evaluar si convenía resolver el reparto mediante *Trustless Work V1 (multi-release)* o construir `TramaVivaContract` sobre el **SAC oficial de Circle USDC**. El análisis arrojó tres razones técnicas determinantes para nuestra arquitectura:
 
 1. **Liquidación atómica vs. hitos independientes:** en el mostrador del Mercado Artesanal necesitamos que **una sola transacción atómica** liquide en el acto la parte de la Sala (`15 %`) y asigne la parte de la autora (`85 %`), no hitos separados aprobados manualmente.
 2. **Artesanas aún no incorporadas (*un-onboarded artisans* sin trustline USDC):** en Stellar, una transferencia SAC hacia una cuenta clásica `G...` no saltea el requisito de tener abierta la *trustline* de USDC, y *Trustless Work V1* congela los receptores al fondear exigiendo *trustline* previa al pago. Con `TramaVivaContract`, los USDC de la artesana quedan retenidos en el balance del propio contrato (`PendingBalance` en `persistent` storage con `extend_ttl`), y al momento del retiro (`claim`) patrocinamos la apertura de su *trustline* (`beginSponsoringFutureReserves` + `changeTrust` + `endSponsoringFutureReserves`) antes de transferirle los fondos.
-3. **Transparencia sobre custodia y modelo de claves:** a nivel contrato, ni el `admin` ni la `sala` pueden retirar ni redirigir el `PendingBalance` de la artesana (`artisan.require_auth()`). En este MVP sobre Testnet las firmas se gestionan en servidor para validar experiencia sin fricción en campo (por lo que no lo describimos como auto-custodia en el cliente actual); la hoja de ruta a Mainnet vincula esa autorización a **Passkeys (WebAuthn Smart Wallets)** en el teléfono de la artesana junto con rampa de salida local (**SEP-24**) a pesos argentinos.
+3. **Transparencia sobre custodia y modelo de claves:** a nivel contrato, ni el `admin` ni la `sala` pueden retirar ni redirigir el `PendingBalance` de la artesana (`artisan.require_auth()`). Estado real del MVP en Testnet:
+   - **Comprador con wallet:** firma `support_piece` desde **Freighter** en su navegador (el servidor arma el XDR sin firmar en `/api/support/prepare` y solo lo envía en `/api/support/submit`).
+   - **Comprador sin cripto / demo en 1 clic:** la tesorería demo firma y patrocina las comisiones.
+   - **Artesana:** el retiro exige una **Passkey (WebAuthn)** del teléfono como verificación local, pero la firma de `claim` todavía se hace en servidor; por eso no lo describimos como auto-custodia. En Mainnet esa Passkey pasa a ser el firmante de una Smart Wallet Soroban (`secp256r1`).
+   - **Salida a pesos (SEP-24):** la pantalla de retiro muestra el flujo hacia Alias/CVU, pero en Testnet no está conectada a un Anchor real; el retiro efectivo es en USDC.
 
 - **Stellar Asset Contract (SAC — `SEP-41`) oficial de Circle USDC en Testnet** (`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`): permite a nuestro contrato interactuar nativamente con USDC mediante `soroban_sdk::token::TokenClient`.
 - **Contrato Inteligente `TramaVivaContract` en Soroban (Rust / WASM):**
   - **Reparto atómico + Escrow sin intermediarios (`support_piece`):** en una sola transacción transfiere el porcentaje de sostén (`ej. 15 %`) a la cuenta de la Sala/Asociación y, cuando la artesana del interior aún no activó su billetera o *trustline*, **retiene su `85 %` en custodia dentro del propio contrato Soroban (`Contract balances`)** a su nombre exclusivo hasta que ella ejecuta `claim` con su firma (`require_auth()`).
   - **Privacidad e inmutabilidad responsable:** en la cadena jamás se exponen nombres personales ni archivos privados; únicamente se sella la huella `SHA-256` (`BytesN<32>`) del paquete canónico `{ v, pieceId, audioSha256, salaAddress, artisanAddress, artisanBps }`.
-  - **Buenas prácticas de recursos y estado en Soroban:** separación de almacenamiento `instance()` (configuración global), `persistent()` (registro de piezas y saldos en custodia con renovación explícita de `extend_ttl`) y `temporary()` (protección anti-doble envío), emisión de eventos indexables y suite de tests unitarios en `cargo test`.
+  - **Buenas prácticas de recursos y estado en Soroban:** separación de almacenamiento `instance()` (configuración global), `persistent()` (registro de piezas y saldos en custodia con renovación explícita de `extend_ttl`) y `temporary()` (protección anti-doble envío), emisión de eventos indexables y suite de 7 tests unitarios en `cargo test`.
+  - **Términos bloqueados tras el primer apoyo (`PieceTermsLocked`):** una vez que la pieza recibió fondos, la Sala no puede cambiar la artesana ni el porcentaje. Está en el código y testeado; se activa en el próximo despliegue (el contrato listado abajo es la versión anterior).
 - **Stellar SDK v17 (`@stellar/stellar-sdk`) + Horizon & Soroban RPC:** verificación pública en tiempo real en `/r/[hash]`, recalculando el `SHA-256` de los bytes originales del audio contra el registro en la cadena.
 - **Stellar Skills (`stellar/stellar-dev-skill`):** integrado en `.agents/skills/` para garantizar patrones actualizados de seguridad, `TTL` y `SAC`.
 
@@ -76,6 +81,8 @@ Consultamos **Stellar Raven** para evaluar si convenía resolver el reparto medi
 
 - **Aplicación en vivo (Testnet):** [`https://trama-viva-cjwf.vercel.app/`](https://trama-viva-cjwf.vercel.app/)
 - **Video de demostración (2–3 min, público):** *(completar URL de YouTube / Loom)*
+- **Validación de campo y costos de rieles:** [`/validacion`](https://trama-viva-cjwf.vercel.app/validacion)
+- **Ficha pública de ejemplo:** [`/p/pieza-01`](https://trama-viva-cjwf.vercel.app/p/pieza-01) · **Recibo público verificable:** [`/r/46f4b80d…`](https://trama-viva-cjwf.vercel.app/r/46f4b80da991fa810d80631f9f1840aeae6d04e748f934e06224927538e007a0)
 - **Contrato Soroban desplegado en Testnet (`TramaVivaContract`):**
   [`CDK6FDRZK5TQ544VDDXFPWXC3OEPXI2RQFA2MMASYIDVFKHG3YLSYIDR`](https://stellar.expert/explorer/testnet/contract/CDK6FDRZK5TQ544VDDXFPWXC3OEPXI2RQFA2MMASYIDVFKHG3YLSYIDR)
 - **Hashes de transacciones reales con Circle USDC verificadas en Stellar Testnet:**
@@ -87,20 +94,48 @@ Consultamos **Stellar Raven** para evaluar si convenía resolver el reparto medi
 
 ---
 
-## 6. Cómo correr el proyecto localmente
+## 6. Rutas de la aplicación
+
+| Ruta | Para quién | Qué hace |
+|---|---|---|
+| `/` | Todos | Galería de piezas y filtros por técnica |
+| `/login` | Equipo de la Sala | Ingreso demo por rol (mostrador, sala, artesana) |
+| `/crear` | Mostrador | Foto + 20 s de voz → pasaporte trilingüe, registro en Soroban y QR |
+| `/sala` | Sala / Asociación | Catálogo, apoyos recibidos, QR de cada pieza y vitrinas |
+| `/etiquetas` | Sala / Asociación | Plancha A4 de etiquetas QR para imprimir |
+| `/p/[id]` | Comprador / turista | Ficha con voz, subtítulos ES/EN/PT y pago o donación en USDC |
+| `/r/[hash]` | Cualquiera | Recibo público verificado contra la cadena |
+| `/artesana` | Artesana | Saldo en custodia y retiro (`claim`) |
+| `/creador/[slug]` | Comprador | Vitrina con todas las obras de un artesano/a |
+| `/validacion` | Jurado / aliados | Evidencia de campo, costos de rieles y aprendizajes |
+
+---
+
+## 7. Cómo correr el proyecto localmente
+
+Requisitos: Node 20+, Rust con target `wasm32v1-none` y [Stellar CLI](https://developers.stellar.org/docs/tools/cli) 23+.
 
 ```bash
 # 1. Instalar dependencias
 npm install
 
-# 2. Copiar variables de entorno y configurar claves Testnet + XAI_API_KEY
+# 2. Variables de entorno: copia .env.example y carga los secretos desde Stellar CLI
 cp .env.example .env.local
+node scripts/gen-env-local.mjs          # usa `stellar keys secret treasury|sala|artesana`
+# Completar a mano: XAI_API_KEY, BLOB_READ_WRITE_TOKEN y AUTH_SESSION_SECRET
 
-# 3. Correr tests del contrato Soroban (dentro de contracts/trama_viva)
-cargo test
+# 3. Tests del contrato Soroban
+cd contracts && cargo test && cd ..
 
-# 4. Iniciar servidor de desarrollo
+# 4. (Opcional) Desplegar un contrato propio en Testnet
+node scripts/setup-trustlines.mjs       # trustlines USDC de treasury y sala
+node scripts/deploy-testnet.mjs         # build + deploy + bindings + Contract ID en .env.local
+node scripts/smoke-testnet.mjs          # register → support → claim (agregar --keep-escrow=2 para dejar saldo custodiado)
+
+# 5. Servidor de desarrollo
 npm run dev
 ```
+
+Para probar con USDC real, pedir USDC de Testnet en [faucet.circle.com](https://faucet.circle.com/) para la cuenta `treasury`.
 
 > **Nota transparente:** Proyecto desplegado sobre **Stellar Testnet** utilizando tokens demostrativos sin valor monetario real para validación tecnológica y de experiencia de usuario en campo.
