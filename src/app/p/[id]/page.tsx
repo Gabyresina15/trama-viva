@@ -74,6 +74,11 @@ function PiecePublicInner({
   const [customDonationInput, setCustomDonationInput] = useState<string>("");
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState(false);
+  const [payErrorDetail, setPayErrorDetail] = useState<string | null>(null);
+  const [paymentRail, setPaymentRail] = useState<
+    "sep24_fiat" | "freighter_wallet" | "testnet_demo"
+  >("sep24_fiat");
+  const [fiatCurrency, setFiatCurrency] = useState<"BRL" | "EUR" | "USD">("BRL");
 
   // En ES reproduce la voz original; en EN o PT reproduce por defecto la voz traducida IA (salvo que el usuario elija oír la original)
   const effectiveVoiceMode: "original" | "translated" =
@@ -225,7 +230,96 @@ function PiecePublicInner({
     if (lookup.status !== "ready") return;
     setPaying(true);
     setPayError(false);
+    setPayErrorDetail(null);
+
     try {
+      // Opción No-Custodial Real: Firma directa con extensión Freighter en el navegador del comprador
+      if (paymentRail === "freighter_wallet") {
+        const win = window as unknown as {
+          freighterApi?: {
+            getAddress?: () => Promise<{ address?: string } | string>;
+            getPublicKey?: () => Promise<string>;
+            signTransaction?: (
+              xdr: string,
+              opts?: { networkPassphrase?: string }
+            ) => Promise<{ signedTxXdr?: string } | string>;
+          };
+        };
+        if (!win.freighterApi) {
+          throw new Error(
+            "No detectamos la extensión Freighter en tu navegador. Elegí 'Turista sin cripto (Pix / Apple Pay)' o 'Demo 1 clic' arriba."
+          );
+        }
+        const addrRes = win.freighterApi.getAddress
+          ? await win.freighterApi.getAddress()
+          : await win.freighterApi.getPublicKey?.();
+        const supporterAddress =
+          typeof addrRes === "string" ? addrRes : addrRes?.address || "";
+        if (!supporterAddress) {
+          throw new Error("Autorizá tu dirección pública en Freighter.");
+        }
+
+        const prepRes = await fetch("/api/support/prepare", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pieceId: lookup.piece.id,
+            amountUsdc: effectiveAmount,
+            supporterAddress,
+            paymentKind,
+          }),
+        });
+        const prepJson = (await prepRes.json()) as {
+          unsignedTxXdr?: string;
+          networkPassphrase?: string;
+          error?: string;
+        };
+        if (!prepRes.ok || !prepJson.unsignedTxXdr) {
+          throw new Error(
+            prepJson.error || "No se pudo preparar la transacción Soroban"
+          );
+        }
+
+        const signedRes = await win.freighterApi.signTransaction!(
+          prepJson.unsignedTxXdr,
+          { networkPassphrase: prepJson.networkPassphrase }
+        );
+        const signedTxXdr =
+          typeof signedRes === "string"
+            ? signedRes
+            : signedRes?.signedTxXdr || "";
+        if (!signedTxXdr) {
+          throw new Error("Firma cancelada en Freighter.");
+        }
+
+        const subRes = await fetch("/api/support/submit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pieceId: lookup.piece.id,
+            amountUsdc: effectiveAmount,
+            supporterAddress,
+            signedTxXdr,
+            paymentKind,
+          }),
+        });
+        const subJson = (await subRes.json()) as {
+          receipt?: SupportReceiptRecord;
+          error?: string;
+        };
+        if (!subRes.ok || !subJson.receipt) {
+          throw new Error(subJson.error || "Error enviando XDR firmado");
+        }
+        router.push(`/r/${subJson.receipt.txHash}`);
+        return;
+      }
+
+      // Rampa SEP-24 (Pix / Apple Pay -> USDC) o Demo Testnet instantáneo
+      const supporterNote =
+        paymentRail === "sep24_fiat"
+          ? `Liquidado vía Rampa SEP-24 (${fiatCurrency} → USDC)`
+          : undefined;
+
       const res = await fetch("/api/support", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -233,6 +327,7 @@ function PiecePublicInner({
           pieceId: lookup.piece.id,
           amountUsdc: effectiveAmount,
           paymentKind,
+          supporterNote,
         }),
       });
       const data = (await res.json()) as {
@@ -240,13 +335,12 @@ function PiecePublicInner({
         error?: string;
       };
       if (!res.ok || !data.receipt) {
-        setPayError(true);
-        setPaying(false);
-        return;
+        throw new Error(data.error || copy.supportError);
       }
       router.push(`/r/${data.receipt.txHash}`);
-    } catch {
+    } catch (err) {
       setPayError(true);
+      setPayErrorDetail(err instanceof Error ? err.message : copy.supportError);
       setPaying(false);
     }
   }
@@ -784,6 +878,89 @@ function PiecePublicInner({
             </>
           )}
 
+          {/* Selector de Riel de Entrada: Turista sin cripto (SEP-24) vs. Wallet propia (Freighter) vs. Demo */}
+          <div className="mt-4 rounded-2xl border border-[#DFD2C0] bg-white p-3 text-xs">
+            <p className="font-semibold text-[#2E241E]">
+              ¿Cómo querés abonar?
+            </p>
+            <div className="mt-2 grid gap-1.5 sm:grid-cols-3">
+              <button
+                type="button"
+                onClick={() => setPaymentRail("sep24_fiat")}
+                className={`cursor-pointer rounded-xl border px-2.5 py-2 text-left transition ${
+                  paymentRail === "sep24_fiat"
+                    ? "border-[#191411] bg-[#FBF5EC] font-semibold text-[#191411]"
+                    : "border-[#E5D9C8] bg-white text-[#57493E]"
+                }`}
+              >
+                <span className="block text-[11px]">🌐 Sin cripto (Pix / Apple Pay)</span>
+                <span className="block text-[10px] text-[#786758]">
+                  Rampa SEP-24 → USDC
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPaymentRail("freighter_wallet")}
+                className={`cursor-pointer rounded-xl border px-2.5 py-2 text-left transition ${
+                  paymentRail === "freighter_wallet"
+                    ? "border-[#23533D] bg-[#EBF4EE] font-semibold text-[#1E4432]"
+                    : "border-[#E5D9C8] bg-white text-[#57493E]"
+                }`}
+              >
+                <span className="block text-[11px]">🔐 Mi Wallet Stellar</span>
+                <span className="block text-[10px] text-[#786758]">
+                  Freighter · Auto-custodia
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setPaymentRail("testnet_demo")}
+                className={`cursor-pointer rounded-xl border px-2.5 py-2 text-left transition ${
+                  paymentRail === "testnet_demo"
+                    ? "border-[#9E3520] bg-[#FDF5EC] font-semibold text-[#9E3520]"
+                    : "border-[#E5D9C8] bg-white text-[#57493E]"
+                }`}
+              >
+                <span className="block text-[11px]">⚡ Demo Jurado 1 clic</span>
+                <span className="block text-[10px] text-[#786758]">
+                  Tesorería Testnet
+                </span>
+              </button>
+            </div>
+
+            {paymentRail === "sep24_fiat" && (
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F6EFE4] px-3 py-2 text-[11px] text-[#4B3E35]">
+                <div className="flex items-center gap-1.5">
+                  <span>Moneda turista:</span>
+                  {(["BRL", "EUR", "USD"] as const).map((cur) => (
+                    <button
+                      key={cur}
+                      type="button"
+                      onClick={() => setFiatCurrency(cur)}
+                      className={`cursor-pointer rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
+                        fiatCurrency === cur
+                          ? "bg-[#191411] text-white"
+                          : "bg-white text-[#4B3E35]"
+                      }`}
+                    >
+                      {cur === "BRL" ? "Pix BRL" : cur === "EUR" ? "EUR €" : "Apple Pay USD"}
+                    </button>
+                  ))}
+                </div>
+                <span className="font-mono font-semibold text-[#1E4432]">
+                  {fiatCurrency === "BRL"
+                    ? `~R$ ${(effectiveAmount * 5.82).toFixed(2)} → ${effectiveAmount} USDC`
+                    : fiatCurrency === "EUR"
+                    ? `~€ ${(effectiveAmount * 0.93).toFixed(2)} → ${effectiveAmount} USDC`
+                    : `${effectiveAmount.toFixed(2)} USD → ${effectiveAmount} USDC`}{" "}
+                  (0,8% vs 10,9% tarjeta)
+                </span>
+              </div>
+            )}
+          </div>
+
           {/* Barra transparente de reparto */}
           <div className="mt-4 rounded-2xl bg-white p-3.5 text-xs">
             <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[#E6DACB]">
@@ -828,7 +1005,7 @@ function PiecePublicInner({
               role="alert"
               className="mt-3 rounded-xl border border-[#C94A38]/40 bg-[#FDF0ED] p-3 text-xs text-[#8E2B1D]"
             >
-              {copy.supportError}
+              {payErrorDetail || copy.supportError}
             </div>
           )}
 

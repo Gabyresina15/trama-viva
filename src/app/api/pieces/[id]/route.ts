@@ -1,10 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
+import { checkRateLimit } from "@/lib/security/rate-limit";
+import {
+  SESSION_COOKIE_NAME,
+  verifySessionToken,
+} from "@/lib/security/session";
 import {
   deletePieceById,
   getPieceById,
   updatePieceMetadata,
 } from "@/lib/store/pieces-store";
 import { PieceMetadataPatchSchema } from "@/lib/types/trama";
+
+function isWriteAuthorized(req: NextRequest): boolean {
+  const enforceStrict =
+    process.env.STELLAR_NETWORK === "mainnet" ||
+    process.env.ENFORCE_STRICT_AUTH === "true";
+  if (!enforceStrict) return true;
+  const session = verifySessionToken(
+    req.cookies.get(SESSION_COOKIE_NAME)?.value
+  );
+  return Boolean(session && (session.role === "sala" || session.role === "mostrador"));
+}
 
 export async function GET(
   _req: NextRequest,
@@ -25,6 +41,16 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const rl = checkRateLimit(req, "piece_patch", 30, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Límite excedido" }, { status: 429 });
+  }
+  if (!isWriteAuthorized(req)) {
+    return NextResponse.json(
+      { error: "Sesión firmada de Sala requerida en Mainnet" },
+      { status: 401 }
+    );
+  }
   try {
     const { id } = await context.params;
     const body = await req.json();
@@ -52,9 +78,19 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const rl = checkRateLimit(req, "piece_delete", 15, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json({ error: "Límite excedido" }, { status: 429 });
+  }
+  if (!isWriteAuthorized(req)) {
+    return NextResponse.json(
+      { error: "Sesión firmada de Sala requerida en Mainnet" },
+      { status: 401 }
+    );
+  }
   try {
     const { id } = await context.params;
     const deleted = await deletePieceById(id);

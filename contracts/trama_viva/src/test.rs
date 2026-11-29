@@ -324,3 +324,34 @@ fn rejects_double_click_and_invalid_amounts() {
     s.client.support_piece(&s.supporter, &piece_id, &USDC, &true);
     assert_eq!(s.client.get_piece(&piece_id).unwrap().total_supported, 3 * USDC);
 }
+
+#[test]
+fn locks_artisan_and_bps_after_first_support() {
+    let s = setup();
+    let piece_id = symbol_short!("pieza_07");
+    register(&s, &piece_id, 8_500);
+
+    s.client.support_piece(&s.supporter, &piece_id, &USDC, &true);
+
+    // Una vez que la pieza recibió pagos reales, ni siquiera la Sala puede cambiar la artesana ni su porcentaje.
+    let otra_artesana = Address::generate(&s.env);
+    assert_eq!(
+        s.client.try_register_piece(
+            &s.sala,
+            &piece_id,
+            &otra_artesana,
+            &hash(&s.env, 9),
+            &8_500
+        ),
+        Err(Ok(Error::PieceTermsLocked))
+    );
+    assert_eq!(
+        s.client.try_register_piece(&s.sala, &piece_id, &s.artisan, &hash(&s.env, 9), &5_000),
+        Err(Ok(Error::PieceTermsLocked))
+    );
+
+    // Sí puede actualizar metadatos canónicos conservando misma artesana y mismo porcentaje.
+    s.client
+        .register_piece(&s.sala, &piece_id, &s.artisan, &hash(&s.env, 9), &8_500);
+    assert_eq!(s.client.get_piece(&piece_id).unwrap().passport_hash, hash(&s.env, 9));
+}

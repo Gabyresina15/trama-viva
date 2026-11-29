@@ -898,7 +898,40 @@ export async function savePieceTtsBuffer(
   await fs.writeFile(path.join(pieceDir, `tts_${lang}.mp3`), mp3Buffer);
 }
 
+const pieceWriteLocks = new Map<string, Promise<void>>();
+
+async function withPieceWriteLock<T>(
+  pieceId: string,
+  fn: () => Promise<T>
+): Promise<T> {
+  const key = pieceId.trim().toLowerCase();
+  const previous = pieceWriteLocks.get(key) ?? Promise.resolve();
+  let release!: () => void;
+  const current = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  pieceWriteLocks.set(
+    key,
+    previous.then(() => current)
+  );
+  await previous;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (pieceWriteLocks.get(key) === current) {
+      pieceWriteLocks.delete(key);
+    }
+  }
+}
+
 export async function appendSupportReceipt(
+  receipt: SupportReceiptRecord
+): Promise<void> {
+  return withPieceWriteLock(receipt.pieceId, async () => appendSupportReceiptInner(receipt));
+}
+
+async function appendSupportReceiptInner(
   receipt: SupportReceiptRecord
 ): Promise<void> {
   if (isVercelBlobEnabled()) {

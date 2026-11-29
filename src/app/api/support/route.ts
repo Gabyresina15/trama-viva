@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supportPieceBridge } from "@/lib/bridge/chain";
+import { checkRateLimit } from "@/lib/security/rate-limit";
 import { appendSupportReceipt, getPieceById } from "@/lib/store/pieces-store";
 import {
   SPLIT_PRESETS,
@@ -9,6 +10,13 @@ import {
 
 
 export async function POST(req: NextRequest) {
+  const rl = checkRateLimit(req, "support_tx", 25, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `Límite de seguridad alcanzado. Reintentá en ${rl.retryAfterSec}s.` },
+      { status: 429 }
+    );
+  }
   try {
     const body = await req.json();
     const parsed = SupportRequestSchema.safeParse(body);

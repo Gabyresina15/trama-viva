@@ -12,7 +12,7 @@ const DAY_IN_LEDGERS: u32 = 17_280;
 const INSTANCE_BUMP_THRESHOLD: u32 = 7 * DAY_IN_LEDGERS;
 const INSTANCE_BUMP_TO: u32 = 30 * DAY_IN_LEDGERS;
 const PERSISTENT_BUMP_THRESHOLD: u32 = 30 * DAY_IN_LEDGERS;
-const PERSISTENT_BUMP_TO: u32 = 120 * DAY_IN_LEDGERS;
+const PERSISTENT_BUMP_TO: u32 = 365 * DAY_IN_LEDGERS;
 /// Ventana anti doble clic (~30 s con ledgers de ~5 s).
 pub const RECENT_SUPPORT_LEDGERS: u32 = 6;
 pub const MAX_BPS: u32 = 10_000;
@@ -59,6 +59,7 @@ pub enum Error {
     NothingToClaim = 6,
     Overflow = 7,
     PendingEscrowNotEmpty = 8,
+    PieceTermsLocked = 9,
 }
 
 #[contractevent]
@@ -203,6 +204,12 @@ impl TramaVivaContract {
         let existing: Option<Piece> = env.storage().persistent().get(&key);
         let (total_supported, updated) = match existing {
             Some(prev) if prev.sala != sala => return Err(Error::PieceAlreadyRegistered),
+            Some(prev)
+                if prev.total_supported > 0
+                    && (prev.artisan != artisan || prev.artisan_bps != artisan_bps) =>
+            {
+                return Err(Error::PieceTermsLocked);
+            }
             Some(prev) => (prev.total_supported, true),
             None => (0, false),
         };

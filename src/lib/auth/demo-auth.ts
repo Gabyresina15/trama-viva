@@ -60,8 +60,14 @@ export function setStoredDemoRole(role: DemoRole | null): void {
   try {
     if (!role) {
       window.localStorage.removeItem(DEMO_AUTH_STORAGE_KEY);
+      fetch("/api/auth/session", { method: "DELETE" }).catch(() => {});
     } else {
       window.localStorage.setItem(DEMO_AUTH_STORAGE_KEY, role);
+      fetch("/api/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role }),
+      }).catch(() => {});
     }
     window.dispatchEvent(new Event("trama-auth-change"));
   } catch {

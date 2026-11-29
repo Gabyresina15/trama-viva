@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { checkRateLimit } from "@/lib/security/rate-limit";
 import {
   getPieceById,
   getPieceTtsBuffer,
@@ -92,6 +93,13 @@ export async function GET(
   }
 
   // 2. Generar doblaje neural con xAI Grok TTS (/v1/tts)
+  const rl = checkRateLimit(req, "tts_gen", 20, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `Límite de generación TTS alcanzado. Reintentá en ${rl.retryAfterSec}s.` },
+      { status: 429 }
+    );
+  }
   const xaiKey = cleanEnv(process.env.XAI_API_KEY);
   if (!xaiKey) {
     return NextResponse.json(

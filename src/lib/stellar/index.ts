@@ -88,7 +88,16 @@ const CONTRACT_ERRORS: Record<number, string> = {
   6: "NothingToClaim",
   7: "Overflow",
   8: "PendingEscrowNotEmpty",
+  9: "PieceTermsLocked",
 };
+
+export const MAINNET_DEFAULTS = {
+  networkPassphrase: "Public Global Stellar Network ; September 2015",
+  horizonUrl: "https://horizon.stellar.org",
+  explorerBase: "https://stellar.expert/explorer/public",
+  usdcIssuer: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+  usdcSacId: "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+} as const;
 
 const PIECE_ID_RE = /^[A-Za-z0-9_]{1,32}$/;
 const HASH_RE = /^[0-9a-fA-F]{64}$/;
@@ -102,23 +111,46 @@ function env(name: string, fallback?: string): string {
 }
 
 function config() {
-  const explorerBase = env("NEXT_PUBLIC_EXPLORER_BASE", "https://stellar.expert/explorer/testnet");
+  const isMainnet =
+    (process.env.STELLAR_NETWORK || "testnet").trim().toLowerCase() === "mainnet";
+  const explorerBase = env(
+    "NEXT_PUBLIC_EXPLORER_BASE",
+    isMainnet
+      ? MAINNET_DEFAULTS.explorerBase
+      : "https://stellar.expert/explorer/testnet"
+  );
   return {
-    rpcUrl: env("STELLAR_RPC_URL", "https://soroban-testnet.stellar.org"),
-    horizonUrl: env("STELLAR_HORIZON_URL", "https://horizon-testnet.stellar.org"),
-    networkPassphrase: env("STELLAR_PASSPHRASE", "Test SDF Network ; September 2015"),
+    isMainnet,
+    rpcUrl: env(
+      "STELLAR_RPC_URL",
+      isMainnet ? "" : "https://soroban-testnet.stellar.org"
+    ),
+    horizonUrl: env(
+      "STELLAR_HORIZON_URL",
+      isMainnet ? MAINNET_DEFAULTS.horizonUrl : "https://horizon-testnet.stellar.org"
+    ),
+    networkPassphrase: env(
+      "STELLAR_PASSPHRASE",
+      isMainnet
+        ? MAINNET_DEFAULTS.networkPassphrase
+        : "Test SDF Network ; September 2015"
+    ),
     explorerBase,
     contractId: env(
       "NEXT_PUBLIC_TRAMA_VIVA_CONTRACT_ID",
-      "CDK6FDRZK5TQ544VDDXFPWXC3OEPXI2RQFA2MMASYIDVFKHG3YLSYIDR"
+      isMainnet ? "" : "CDK6FDRZK5TQ544VDDXFPWXC3OEPXI2RQFA2MMASYIDVFKHG3YLSYIDR"
     ),
     usdcIssuer: env(
       "USDC_ISSUER",
-      "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
+      isMainnet
+        ? MAINNET_DEFAULTS.usdcIssuer
+        : "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5"
     ),
     usdcSacId: env(
       "USDC_SAC_CONTRACT_ID",
-      "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+      isMainnet
+        ? MAINNET_DEFAULTS.usdcSacId
+        : "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
     ),
     treasury: Keypair.fromSecret(env("TREASURY_SECRET_KEY")),
     salaPublicKey: env(
@@ -476,4 +508,114 @@ export async function verifyReceiptFromChain(txHash: string): Promise<VerifyRece
     receipt.heldInContractEscrow = Boolean(supported.data.hold_in_escrow);
   }
   return receipt;
+}
+
+/**
+ * Construye una transacción `support_piece` SIN firmar en servidor (100 % no-custodial)
+ * para que el comprador firme desde su propia wallet en el navegador (Freighter / SEP-43).
+ */
+export async function prepareClientSignedSupportTx(input: {
+  pieceId: string;
+  supporterAddress: string;
+  amountStroops: bigint;
+  holdInEscrow?: boolean;
+}): Promise<{
+  unsignedTxXdr: string;
+  networkPassphrase: string;
+  contractId: string;
+  holdInEscrow: boolean;
+}> {
+  const c = config();
+  if (!PIECE_ID_RE.test(input.pieceId)) {
+    throw new Error("pieceId inválido");
+  }
+  if (!StrKey.isValidEd25519PublicKey(input.supporterAddress)) {
+    throw new Error("Dirección pública Stellar del comprador inválida");
+  }
+
+  const buyerClient = await contract.Client.from<TramaVivaBindings>({
+    contractId: c.contractId,
+    rpcUrl: c.rpcUrl,
+    networkPassphrase: c.networkPassphrase,
+    publicKey: input.supporterAddress,
+  });
+
+  let holdInEscrow = input.holdInEscrow;
+  if (holdInEscrow === undefined) {
+    const [piece, cfg] = await Promise.all([
+      simulateRead(() => buyerClient.get_piece({ piece_id: input.pieceId })),
+      simulateRead(() => buyerClient.get_config()),
+    ]);
+    if (!piece) throw new Error(`PieceNotFound (${input.pieceId})`);
+    holdInEscrow = !(await canReceiveToken(piece.artisan, cfg.token));
+  }
+
+  const tx = await buyerClient.support_piece({
+    supporter: input.supporterAddress,
+    piece_id: input.pieceId,
+    amount: input.amountStroops,
+    hold_in_escrow: holdInEscrow,
+  });
+
+  assertSimulationOk(tx);
+  unwrapResult(tx.result);
+
+  if (!tx.built) {
+    throw new Error("No se pudo ensamblar el XDR para firma del cliente");
+  }
+
+  return {
+    unsignedTxXdr: tx.built.toXDR(),
+    networkPassphrase: c.networkPassphrase,
+    contractId: c.contractId,
+    holdInEscrow,
+  };
+}
+
+/**
+ * Envía una transacción `support_piece` ya firmada en el navegador por el propio comprador.
+ */
+export async function submitClientSignedSupportTx(input: {
+  signedTxXdr: string;
+  supporterAddress: string;
+}): Promise<SupportPieceOnChainResult> {
+  const c = config();
+  const server = new rpc.Server(c.rpcUrl);
+  const parsedTx = TransactionBuilder.fromXDR(
+    input.signedTxXdr,
+    c.networkPassphrase
+  );
+
+  const sent = await server.sendTransaction(parsedTx);
+  if (sent.status === "ERROR") {
+    throw new Error("La red Soroban rechazó la transacción firmada");
+  }
+
+  const hash = sent.hash;
+  let txRes = await server.getTransaction(hash);
+  for (let i = 0; i < 12; i++) {
+    if (txRes.status !== rpc.Api.GetTransactionStatus.NOT_FOUND) break;
+    await new Promise((r) => setTimeout(r, 1200));
+    txRes = await server.getTransaction(hash);
+  }
+
+  if (txRes.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
+    throw new Error(`Transacción Soroban no confirmada (${txRes.status})`);
+  }
+
+  const events = decodeContractEvents(
+    txRes.events?.contractEventsXdr?.flat() ?? [],
+    c.contractId
+  );
+  const supported = events.find((e) => e.name === "piece_supported");
+
+  return {
+    txHash: hash,
+    contractId: c.contractId,
+    supporterAddress: input.supporterAddress,
+    artisanAmountStroops: String(supported?.data.artisan_amount ?? "0"),
+    salaAmountStroops: String(supported?.data.sala_amount ?? "0"),
+    heldInContractEscrow: Boolean(supported?.data.hold_in_escrow ?? true),
+    explorerTxUrl: txUrl(hash),
+  };
 }

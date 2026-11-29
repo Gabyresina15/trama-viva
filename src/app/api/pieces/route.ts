@@ -1,6 +1,7 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { extractCulturalPassport } from "@/lib/ai/passport";
 import { registerPieceBridge } from "@/lib/bridge/chain";
+import { checkRateLimit } from "@/lib/security/rate-limit";
 import { listPieces, savePieceWithMedia } from "@/lib/store/pieces-store";
 import {
   CraftCategorySchema,
@@ -35,6 +36,13 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const rl = checkRateLimit(req, "create_piece_ai", 12, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: `Demasiadas cargas seguidas. Esperá ${rl.retryAfterSec}s.` },
+      { status: 429 }
+    );
+  }
   try {
     const formData = await req.formData();
 
