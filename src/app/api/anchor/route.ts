@@ -15,6 +15,8 @@ const sessionTransferSchema = z.object({
   url: z.url().refine((value) => new URL(value).origin === "https://anchor-ref-ui-testanchor.stellar.org"),
 });
 const sessionCookie = "sep24-demo";
+const sessionCookieOptions = { httpOnly: true, sameSite: "strict" as const, path: "/api/anchor" };
+const terminalStatuses = new Set(["completed", "refunded", "expired", "error", "no_market", "too_small", "too_large"]);
 const headers = { "Cache-Control": "no-store" };
 
 function resumeTransfer(request: NextRequest) {
@@ -52,7 +54,15 @@ export async function GET(request: NextRequest) {
         { status: 403, headers },
       );
     }
-    return NextResponse.json(await getTransfer(id, token), { headers });
+    const transaction = await getTransfer(id, token);
+    const terminal = terminalStatuses.has(transaction.status);
+    const response = NextResponse.json({ ...transaction, terminal }, { headers });
+    if (terminal) {
+      response.cookies.set(sessionCookie, "", {
+        ...sessionCookieOptions, secure: request.nextUrl.protocol === "https:", maxAge: 0,
+      });
+    }
+    return response;
   } catch {
     return NextResponse.json(
       { error: "No pudimos consultar el ancla de prueba de Stellar." }, { status: 502, headers },
@@ -81,10 +91,8 @@ export async function POST(request: NextRequest) {
       operation: data.data.operation, requestedAmount: data.data.amount, account: transfer.account, url: transfer.url,
     } satisfies z.infer<typeof sessionTransferSchema>)).toString("base64url");
     response.cookies.set(sessionCookie, `${transfer.id}:${transfer.token}:${transfer.paymentProof}:${sessionTransfer}`, {
-      httpOnly: true,
-      sameSite: "strict",
+      ...sessionCookieOptions,
       secure: request.nextUrl.protocol === "https:",
-      path: "/api/anchor",
       maxAge: sessionMaxAge,
     });
     return response;

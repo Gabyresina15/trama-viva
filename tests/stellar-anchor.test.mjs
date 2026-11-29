@@ -56,6 +56,8 @@ test("SEP-24 Testnet starts and tracks USDC deposits and withdrawals", { skip: !
     const transaction = await statusResponse.json();
     assert.equal(transaction.id, id);
     assert.equal(transaction.status, "incomplete");
+    assert.equal(transaction.terminal, false);
+    assert.equal(statusResponse.headers.get("set-cookie"), null);
   }
 
   const invalidResponse = await fetch(endpoint, {
@@ -107,7 +109,12 @@ test("A funded Testnet demo account pays the withdrawal amount confirmed by the 
   const readStatus = async () => {
     const status = await fetch(statusUrl, { headers });
     assert.equal(status.status, 200);
-    return status.json();
+    const result = await status.json();
+    if (result.status === "completed") {
+      assert.equal(result.terminal, true);
+      assert.match(status.headers.get("set-cookie") ?? "", /^sep24-demo=;.*Path=\/api\/anchor;.*Max-Age=0/i);
+    }
+    return result;
   };
   const waiting = await readStatus();
   assert.equal(waiting.status, "pending_user_transfer_start");

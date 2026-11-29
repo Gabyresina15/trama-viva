@@ -59,8 +59,8 @@ export default function ArtesanaClaimPage() {
   const [arsReference, setArsReference] = useState<ArsReference | null>(null);
   const pendingUsdc = status?.pendingUsdcFormatted;
   const retiroHref = pendingUsdc && Number(pendingUsdc) > 0
-    ? `/retiro?amount=${encodeURIComponent(pendingUsdc)}`
-    : "/retiro";
+    ? `/retiro?mode=withdraw&amount=${encodeURIComponent(pendingUsdc)}`
+    : "/retiro?mode=withdraw";
   const activeReference = arsReference?.amountUsdc === pendingUsdc ? arsReference : null;
 
   async function refreshPendingBalance() {

@@ -12,10 +12,12 @@ type Limits = {
   fee_fixed?: number;
   fee_percent?: number;
 };
-type Transfer = { id: string; url: string; account: string; canSend: boolean; requestedAmount: string };
-type AnchorInfo = Record<Operation, Limits> & { transfer?: Transfer & { operation: Operation } };
+type Transfer = { id: string; url: string; account: string; canSend: boolean; requestedAmount: string; operation: Operation };
+type TrackedTransfer = Transfer & { source: "started" | "restored" };
+type AnchorInfo = Record<Operation, Limits> & { transfer?: Transfer };
 type TransferStatus = {
   status: string;
+  terminal: boolean;
   amount_in?: string | number | null;
   amount_in_asset?: string | null;
   amount_fee?: string | number | null;
@@ -43,7 +45,6 @@ const labels: Record<string, string> = {
   too_small: "El monto es menor al mínimo",
   too_large: "El monto supera el máximo",
 };
-const finalStatuses = new Set(["completed", "refunded", "expired", "error", "no_market", "too_small", "too_large"]);
 const money = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 7 });
 const amountPattern = /^\d{1,7}(?:\.\d{1,7})?$/;
 
@@ -56,13 +57,20 @@ export default function RetiroPage() {
 }
 
 function RetiroDemo() {
-  const suggestedAmount = useSearchParams().get("amount");
-  const [operation, setOperation] = useState<Operation>("withdraw");
-  const [amount, setAmount] = useState(suggestedAmount && amountPattern.test(suggestedAmount) && Number(suggestedAmount) > 0
+  const search = useSearchParams();
+  const operation = search.get("mode") === "deposit" ? "deposit" : "withdraw";
+  const suggestedAmount = search.get("amount");
+  const amount = suggestedAmount && amountPattern.test(suggestedAmount) && Number(suggestedAmount) > 0
     ? suggestedAmount
-    : "5");
+    : "5";
+  return <RetiroForm key={`${operation}:${amount}`} initialOperation={operation} initialAmount={amount} />;
+}
+
+function RetiroForm({ initialOperation, initialAmount }: { initialOperation: Operation; initialAmount: string }) {
+  const [operation, setOperation] = useState(initialOperation);
+  const [amount, setAmount] = useState(initialAmount);
   const [info, setInfo] = useState<Record<Operation, Limits> | null>(null);
-  const [transfer, setTransfer] = useState<Transfer | null>(null);
+  const [transfer, setTransfer] = useState<TrackedTransfer | null>(null);
   const [status, setStatus] = useState<TransferStatus | null>(null);
   const [error, setError] = useState("");
   const [statusError, setStatusError] = useState("");
@@ -70,7 +78,9 @@ function RetiroDemo() {
   const [sending, setSending] = useState(false);
   const [paymentError, setPaymentError] = useState("");
   const [paymentHash, setPaymentHash] = useState("");
-  const awaitingPayment = status?.status === "pending_user_transfer_start" && Boolean(status.withdraw_anchor_account);
+  const visibleTransfer = transfer && (transfer.source === "started" || status) ? transfer : null;
+  const awaitingPayment = visibleTransfer?.operation === "withdraw" &&
+    status?.status === "pending_user_transfer_start" && Boolean(status.withdraw_anchor_account);
   const limits = info?.[operation];
   const normalizedAmount = amount.trim().replace(",", ".");
   const value = Number(normalizedAmount);
@@ -88,11 +98,7 @@ function RetiroDemo() {
         const { transfer: activeTransfer, ...limits }: AnchorInfo = await response.json();
         if (controller.signal.aborted) return;
         setInfo(limits);
-        if (activeTransfer) {
-          setOperation(activeTransfer.operation);
-          setAmount(activeTransfer.requestedAmount);
-          setTransfer(activeTransfer);
-        }
+        if (activeTransfer) setTransfer({ ...activeTransfer, source: "restored" });
       })
       .catch(() => {
         if (!controller.signal.aborted) setError("No pudimos consultar el ancla. Recargá la página para reintentar.");
@@ -104,6 +110,7 @@ function RetiroDemo() {
     if (!transfer) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
+    let tracking = transfer.source === "started";
     async function poll(id: string) {
       try {
         const response = await fetch(`/api/anchor?id=${encodeURIComponent(id)}`, { signal: controller.signal });
@@ -111,11 +118,19 @@ function RetiroDemo() {
         if (controller.signal.aborted) return;
         if (!response.ok) {
           setStatusError(data.error ?? "No pudimos actualizar el estado.");
-          if (response.status === 403) return;
+          if (response.status === 403) {
+            if (!tracking) setTransfer(null);
+            return;
+          }
         } else {
+          if (data.terminal && !tracking) {
+            setTransfer(null);
+            return;
+          }
+          tracking = true;
           setStatus(data);
           setStatusError("");
-          if (finalStatuses.has(data.status)) return;
+          if (data.terminal) return;
         }
       } catch {
         if (controller.signal.aborted) return;
@@ -148,7 +163,7 @@ function RetiroDemo() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
-      setTransfer({ ...data, requestedAmount: normalizedAmount });
+      setTransfer({ ...data, operation, requestedAmount: normalizedAmount, source: "started" });
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : "No pudimos iniciar la operación.");
     } finally {
@@ -240,14 +255,19 @@ function RetiroDemo() {
 
         {error && <p role="alert" className="mt-3 text-sm text-[#8E2B1D]">{error}</p>}
 
-        {transfer && (
-          <div className="mt-6 space-y-3 rounded-2xl border border-[#2B5B44]/35 bg-white p-4">
-            <a href={transfer.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#2B5B44] underline">
-              Abrir formulario del ancla en otra ventana ↗
-            </a>
+        {visibleTransfer && (
+          <section aria-labelledby="transfer-title" className="mt-6 space-y-3 rounded-2xl border border-[#2B5B44]/35 bg-white p-4">
+            <h2 id="transfer-title" className="font-semibold text-[#1F1916]">
+              Seguimiento: {visibleTransfer.operation === "withdraw" ? "retiro" : "carga"} de prueba
+            </h2>
+            {!status?.terminal && (
+              <a href={visibleTransfer.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#2B5B44] underline">
+                Abrir formulario del ancla en otra ventana ↗
+              </a>
+            )}
             {(!status || status.status === "incomplete") && status?.amount_in == null && (
               <p className="text-sm text-[#57493E]">
-                Si el formulario pide el monto, ingresá {transfer.requestedAmount} USDC de prueba.
+                Si el formulario pide el monto, ingresá {visibleTransfer.requestedAmount} USDC de prueba.
               </p>
             )}
             <div role="status" className="text-sm text-[#1E4432]">
@@ -269,12 +289,12 @@ function RetiroDemo() {
                 {status?.withdraw_memo != null && (
                   <p className="break-all">Memo ({status.withdraw_memo_type}): {status.withdraw_memo}</p>
                 )}
-                {!transfer.canSend ? (
+                {!visibleTransfer.canSend ? (
                   <p>Para enviar desde Trama Viva, configurá una cuenta Testnet y cargala con USDC de prueba antes de iniciar el retiro.</p>
                 ) : !paymentHash && (
                   <button
                     type="button"
-                    onClick={() => void sendPayment(transfer.id)}
+                    onClick={() => void sendPayment(visibleTransfer.id)}
                     disabled={sending}
                     className="rounded-full bg-[#2B5B44] px-4 py-2 font-semibold text-white hover:bg-[#214735] disabled:opacity-50"
                   >
@@ -287,10 +307,10 @@ function RetiroDemo() {
             {paymentError && <p role="alert" className="text-sm text-[#8E2B1D]">{paymentError}</p>}
             <details className="text-xs text-[#57493E]">
               <summary>Datos de la operación de prueba</summary>
-              <p className="mt-1 break-all">Cuenta Testnet: {transfer.account}</p>
-              <p className="mt-1 break-all">ID: {transfer.id}</p>
+              <p className="mt-1 break-all">Cuenta Testnet: {visibleTransfer.account}</p>
+              <p className="mt-1 break-all">ID: {visibleTransfer.id}</p>
             </details>
-          </div>
+          </section>
         )}
 
         <div className="mt-6 border-t border-[#D8C8B4] pt-4 text-sm leading-relaxed text-[#5B4C40]">
