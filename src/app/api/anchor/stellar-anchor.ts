@@ -35,7 +35,7 @@ const infoSchema = z.object({
   fee: z.object({ enabled: z.boolean() }).optional(),
 });
 const amountSchema = z.union([z.string(), z.number()]);
-const transactionSchema = z.object({
+export const transactionSchema = z.object({
   id: z.string(),
   status: z.string(),
   kind: z.string().optional(),
@@ -44,6 +44,7 @@ const transactionSchema = z.object({
   amount_out: amountSchema.nullish(),
   amount_out_asset: z.string().nullish(),
   amount_fee: amountSchema.nullish(),
+  stellar_transaction_id: z.string().nullish(),
   fee_details: z.object({ total: amountSchema, asset: z.string() }).nullish(),
   withdraw_anchor_account: z.string().nullish(),
   withdraw_memo: z.string().nullish(),

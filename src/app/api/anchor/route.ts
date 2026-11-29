@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getArsReference } from "./ars-quote";
-import { getAnchorInfo, getTransfer, operationSchema, sendWithdrawal, sessionMaxAge, startTransfer } from "./stellar-anchor";
+import { getAnchorInfo, getTransfer, operationSchema, sendWithdrawal, sessionMaxAge, startTransfer, transactionSchema } from "./stellar-anchor";
 
 const amountSchema = z.string().regex(/^\d{1,7}(?:\.\d{1,7})?$/).refine((amount) => Number(amount) > 0);
 const input = z.object({
@@ -17,13 +17,31 @@ const sessionTransferSchema = z.object({
 const sessionCookie = "sep24-demo";
 const sessionCookieOptions = { httpOnly: true, sameSite: "strict" as const, path: "/api/anchor" };
 const terminalStatuses = new Set(["completed", "refunded", "expired", "error", "no_market", "too_small", "too_large"]);
+const receiptSchema = transactionSchema.pick({
+  id: true, status: true, amount_in: true, amount_in_asset: true, amount_out: true, amount_out_asset: true,
+  amount_fee: true, fee_details: true, stellar_transaction_id: true,
+}).extend({ operation: operationSchema });
 const headers = { "Cache-Control": "no-store" };
+
+function unpackSessionData(encoded: string) {
+  return JSON.parse(Buffer.from(encoded, "base64url").toString());
+}
+
+function readReceipt(request: NextRequest) {
+  const [type, encoded] = request.cookies.get(sessionCookie)?.value.split(":") ?? [];
+  if (type !== "receipt" || !encoded) return;
+  try {
+    return receiptSchema.parse(unpackSessionData(encoded));
+  } catch {
+    return;
+  }
+}
 
 function resumeTransfer(request: NextRequest) {
   const [id, token, proof, encoded] = request.cookies.get(sessionCookie)?.value.split(":") ?? [];
   if (!z.uuid().safeParse(id).success || !token || !encoded) return;
   try {
-    const transfer = sessionTransferSchema.parse(JSON.parse(Buffer.from(encoded, "base64url").toString()));
+    const transfer = sessionTransferSchema.parse(unpackSessionData(encoded));
     return { ...transfer, id, canSend: Boolean(proof) };
   } catch {
     return;
@@ -42,7 +60,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(await getArsReference(amount.data), { headers });
     }
     if (id === null) {
-      return NextResponse.json({ ...await getAnchorInfo(), transfer: resumeTransfer(request) }, { headers });
+      return NextResponse.json({
+        ...await getAnchorInfo(), transfer: resumeTransfer(request), receipt: readReceipt(request),
+      }, { headers });
     }
     if (!z.uuid().safeParse(id).success) {
       return NextResponse.json({ error: "Identificador inválido." }, { status: 400, headers });
@@ -58,8 +78,10 @@ export async function GET(request: NextRequest) {
     const terminal = terminalStatuses.has(transaction.status);
     const response = NextResponse.json({ ...transaction, terminal }, { headers });
     if (terminal) {
-      response.cookies.set(sessionCookie, "", {
-        ...sessionCookieOptions, secure: request.nextUrl.protocol === "https:", maxAge: 0,
+      const operation = resumeTransfer(request)?.operation ?? (transaction.kind === "deposit" ? "deposit" : "withdraw");
+      const receipt = receiptSchema.parse({ ...transaction, operation });
+      response.cookies.set(sessionCookie, `receipt:${Buffer.from(JSON.stringify(receipt)).toString("base64url")}`, {
+        ...sessionCookieOptions, secure: request.nextUrl.protocol === "https:", maxAge: sessionMaxAge,
       });
     }
     return response;

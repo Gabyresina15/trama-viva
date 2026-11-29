@@ -23,6 +23,7 @@ test("SEP-24 Testnet starts and tracks USDC deposits and withdrawals", { skip: !
   assert.equal(infoResponse.status, 200);
   const info = await infoResponse.json();
   assert.equal(info.transfer, undefined);
+  assert.equal(info.receipt, undefined);
 
   for (const operation of ["deposit", "withdraw"]) {
     const limits = info[operation];
@@ -106,13 +107,16 @@ test("A funded Testnet demo account pays the withdrawal amount confirmed by the 
   });
   assert.equal(submitted.status, 200);
 
+  let receiptCookie;
   const readStatus = async () => {
     const status = await fetch(statusUrl, { headers });
     assert.equal(status.status, 200);
     const result = await status.json();
     if (result.status === "completed") {
       assert.equal(result.terminal, true);
-      assert.match(status.headers.get("set-cookie") ?? "", /^sep24-demo=;.*Path=\/api\/anchor;.*Max-Age=0/i);
+      const setCookie = status.headers.get("set-cookie") ?? "";
+      assert.match(setCookie, /^sep24-demo=receipt%3A[^;]+;.*Path=\/api\/anchor;.*HttpOnly/i);
+      receiptCookie = setCookie.split(";")[0];
     }
     return result;
   };
@@ -150,10 +154,23 @@ test("A funded Testnet demo account pays the withdrawal amount confirmed by the 
   assert.equal(Number(payment.amount), 1.2);
 
   let status = "pending_user_transfer_start";
-  for (let i = 0; i < 12 && status === "pending_user_transfer_start"; i++) {
+  for (let i = 0; i < 22 && status !== "completed"; i++) {
     await new Promise((resolve) => setTimeout(resolve, 2000));
     ({ status } = await readStatus());
   }
   assert.ok(["pending_anchor", "pending_external", "completed"].includes(status), `Anchor status: ${status}`);
   console.log(`Testnet payment ${hash}; anchor status: ${status}`);
+  assert.equal(status, "completed");
+  const receiptHeaders = { Cookie: receiptCookie };
+  const returned = await fetch(endpoint, { headers: receiptHeaders });
+  assert.equal(returned.status, 200);
+  const { transfer: active, receipt } = await returned.json();
+  assert.equal(active, undefined);
+  assert.equal(receipt.id, id);
+  assert.equal(receipt.operation, "withdraw");
+  assert.equal(receipt.status, "completed");
+  assert.equal(Number(receipt.amount_in), 1.2);
+  assert.ok(Number(receipt.amount_out) > 0);
+  assert.ok(receipt.stellar_transaction_id?.split(",").map((value) => value.trim()).includes(hash));
+  assert.equal((await pay(receiptHeaders)).status, 403);
 });
