@@ -6,7 +6,9 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { QrCodeSvg } from "@/components/QrCodeSvg";
 import {
   CraftCategory,
+  PIECE_SUBCATEGORIES,
   PieceRecord,
+  PieceSubcategory,
   SPLIT_PRESETS,
   SplitPresetId,
 } from "@/lib/types/trama";
@@ -20,15 +22,6 @@ const STICKER_PRESETS = [
   "pieza-04",
   "pieza-05",
   "pieza-06",
-];
-
-const CATEGORIES: Array<{ id: CraftCategory; label: string }> = [
-  { id: "textil", label: "Textil / Telar" },
-  { id: "ceramica", label: "Cerámica" },
-  { id: "cesteria", label: "Cestería / Chaguar" },
-  { id: "plateria", label: "Platería / Metal" },
-  { id: "madera", label: "Madera" },
-  { id: "otro", label: "Otro oficio" },
 ];
 
 async function compressImageFile(file: File, maxDim = 1100): Promise<Blob> {
@@ -94,6 +87,9 @@ function CrearFormInner() {
   const [pieceId, setPieceId] = useState(initialId);
   const [occupiedIds, setOccupiedIds] = useState<string[]>([]);
   const [category, setCategory] = useState<CraftCategory>("textil");
+  const [productSubcategory, setProductSubcategory] =
+    useState<PieceSubcategory | "">("");
+  const [suggestedPriceUsdc, setSuggestedPriceUsdc] = useState("");
   const [splitPresetId, setSplitPresetId] =
     useState<SplitPresetId>("sala_colectiva");
   const [hintTitle, setHintTitle] = useState("");
@@ -228,6 +224,10 @@ function CrearFormInner() {
       const form = new FormData();
       form.append("pieceId", pieceId.trim().toLowerCase());
       form.append("category", category);
+      if (productSubcategory) form.append("productSubcategory", productSubcategory);
+      if (suggestedPriceUsdc.trim()) {
+        form.append("suggestedPriceUsdc", suggestedPriceUsdc.trim());
+      }
       form.append("splitPresetId", splitPresetId);
       if (hintTitle.trim()) form.append("hintTitle", hintTitle.trim());
       if (artisanName.trim()) form.append("artisanName", artisanName.trim());
@@ -537,20 +537,43 @@ function CrearFormInner() {
             4. Oficio y acuerdo de cobro directo
           </label>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {CATEGORIES.map((cat) => (
+            {PIECE_SUBCATEGORIES.map((sub) => (
               <button
-                key={cat.id}
+                key={sub.id}
                 type="button"
-                onClick={() => setCategory(cat.id)}
-                className={`rounded-full px-3 py-1.5 text-xs transition ${
-                  category === cat.id
-                    ? "bg-[#5C3A28] text-white"
-                    : "border border-[#D8C8B4] bg-white text-[#57493E]"
+                onClick={() => {
+                  setProductSubcategory(sub.id);
+                  if (sub.id === "mates") setCategory("madera");
+                  else if (sub.id === "cuchillos") setCategory("plateria");
+                  else if (sub.id === "materas") setCategory("cesteria");
+                  else if (sub.id === "ceramica_otros") setCategory("ceramica");
+                  else setCategory("textil");
+                }}
+                className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                  productSubcategory === sub.id
+                    ? "bg-[#9E3520] text-white"
+                    : "border border-[#D8C8B4] bg-white text-[#57493E] hover:border-[#9E3520]"
                 }`}
               >
-                {cat.label}
+                {sub.shortLabel}
               </button>
             ))}
+          </div>
+
+          <div className="mt-3">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6B5B4E]">
+              Precio de venta en mostrador (USDC · opcional)
+            </label>
+            <input
+              type="number"
+              min={1}
+              max={500}
+              step="0.5"
+              value={suggestedPriceUsdc}
+              onChange={(e) => setSuggestedPriceUsdc(e.target.value)}
+              placeholder="Ej. 25 USDC"
+              className="mt-1 w-full rounded-2xl border border-[#D8C8B4] bg-white px-3.5 py-2 font-mono text-xs text-[#1F1916] focus:border-[#A64429] focus:outline-none"
+            />
           </div>
 
           <select

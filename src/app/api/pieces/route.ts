@@ -6,6 +6,7 @@ import {
   CraftCategorySchema,
   PieceIdSchema,
   PieceRecord,
+  PieceSubcategorySchema,
   SPLIT_PRESETS,
   SplitPresetIdSchema,
   serializeCanonicalPackage,
@@ -56,6 +57,8 @@ export async function POST(req: NextRequest) {
 
     const rawCategory = (formData.get("category") as string | null) || "textil";
     const parsedCategory = CraftCategorySchema.safeParse(rawCategory);
+    const rawSubcat = (formData.get("productSubcategory") as string | null) || "";
+    const parsedSubcat = PieceSubcategorySchema.safeParse(rawSubcat);
 
     const hintTitle = (formData.get("hintTitle") as string | null)?.trim() || "";
     const artisanName =
@@ -142,6 +145,7 @@ export async function POST(req: NextRequest) {
       id: parsedId.data,
       sorobanSymbol: toSorobanPieceSymbol(parsedId.data),
       createdAt: new Date().toISOString(),
+      productSubcategory: parsedSubcat.success ? parsedSubcat.data : undefined,
       suggestedPriceUsdc,
       artisanRegistryId: artisanRegistryId || undefined,
       splitPresetId: preset.id,

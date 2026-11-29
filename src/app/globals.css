@@ -15,8 +15,25 @@
 
 body {
   background: var(--background);
+  background-image:
+    radial-gradient(at 15% 0%, rgba(166, 68, 41, 0.06) 0px, transparent 50%),
+    radial-gradient(at 85% 15%, rgba(43, 91, 68, 0.05) 0px, transparent 45%);
   color: var(--foreground);
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+}
+
+.salta-guarda-stripe {
+  background: repeating-linear-gradient(
+    90deg,
+    #7A1C18 0px,
+    #7A1C18 18px,
+    #191411 18px,
+    #191411 24px,
+    #A64429 24px,
+    #A64429 36px,
+    #D9C3A9 36px,
+    #D9C3A9 39px
+  );
 }
 
 @keyframes pulseBar {

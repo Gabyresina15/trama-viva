@@ -295,7 +295,7 @@ export default function SalaDashboardPage() {
   const creators = Array.from(creatorsMap.values());
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-4 py-8 sm:py-12">
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-12">
       {/* Encabezado + Sesión Demo 1 clic */}
       <section className="rounded-3xl border border-[#D8C8B4] bg-[#FBF8F3] p-6 shadow-sm sm:p-8">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E3D6C5] bg-white px-4 py-2.5 text-xs">

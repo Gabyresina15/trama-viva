@@ -12,6 +12,42 @@ export const CraftCategorySchema = z.enum([
 
 export type CraftCategory = z.infer<typeof CraftCategorySchema>;
 
+export const PieceSubcategorySchema = z.enum([
+  "ponchos",
+  "mates",
+  "cuchillos",
+  "materas",
+  "mantas",
+  "chalecos",
+  "gorros",
+  "ceramica_otros",
+]);
+
+export type PieceSubcategory = z.infer<typeof PieceSubcategorySchema>;
+
+export const PIECE_SUBCATEGORIES: Array<{
+  id: PieceSubcategory;
+  label: string;
+  shortLabel: string;
+}> = [
+  { id: "mates", label: "Mates", shortLabel: "Mates" },
+  { id: "ponchos", label: "Ponchos Salteños", shortLabel: "Ponchos" },
+  { id: "cuchillos", label: "Cuchillos Regionales", shortLabel: "Cuchillos" },
+  { id: "materas", label: "Materas y Cuero", shortLabel: "Materas" },
+  { id: "mantas", label: "Mantas y Telares", shortLabel: "Mantas" },
+  { id: "chalecos", label: "Chalecos Tejidos", shortLabel: "Chalecos" },
+  {
+    id: "gorros",
+    label: "Gorros de Alpaca y Lana",
+    shortLabel: "Gorros de alpaca y lana",
+  },
+  {
+    id: "ceramica_otros",
+    label: "Alfarería y Cestería",
+    shortLabel: "Alfarería y otros",
+  },
+];
+
 /**
  * Salida permitida del pipeline de IA.
  * REGLA ESTRICTA: cero campos financieros, cero direcciones Stellar y cero porcentajes.
@@ -132,6 +168,7 @@ export const SupportRequestSchema = z.object({
 
 export const PieceMetadataPatchSchema = z.object({
   title: z.string().min(2).max(120).optional(),
+  productSubcategory: PieceSubcategorySchema.nullable().optional(),
   suggestedPriceUsdc: z.number().min(1).max(500).nullable().optional(),
   artisanMentionedName: z.string().max(80).nullable().optional(),
   artisanRegistryId: z.string().max(60).nullable().optional(),
@@ -155,6 +192,47 @@ export function toCreatorSlug(nameOrFallback?: string | null): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
   return base || "sala-colectiva-salta";
+}
+
+export function detectPieceSubcategory(piece: PieceRecord): PieceSubcategory {
+  if (piece.productSubcategory) return piece.productSubcategory;
+  const haystack = [
+    piece.passport.craftMetadata.title,
+    piece.passport.craftMetadata.technique || "",
+    piece.passport.craftMetadata.materials.join(" "),
+    piece.passport.transcriptEs,
+  ]
+    .join(" ")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  if (/\bmateras?\b|\bportamates?\b|\bbolso matero\b/.test(haystack)) {
+    return "materas";
+  }
+  if (/\bmates?\b|\bcalabaza\b|\bbombilla\b/.test(haystack)) {
+    return "mates";
+  }
+  if (/\bponchos?\b/.test(haystack)) {
+    return "ponchos";
+  }
+  if (/\bcuchillos?\b|\bpunal\b|\bdaga\b|\bencabado\b|\bhoja\b/.test(haystack)) {
+    return "cuchillos";
+  }
+  if (/\bchalecos?\b|\bpulover\b|\bcardigan\b/.test(haystack)) {
+    return "chalecos";
+  }
+  if (/\bgorros?\b|\bchullos?\b|\bboinas?\b|\bpasa ?montana\b/.test(haystack)) {
+    return "gorros";
+  }
+  if (
+    /\bmantas?\b|\bcamino\b|\btapiz\b|\bfrazadas?\b|\bchal\b|\btelar\b/.test(
+      haystack
+    )
+  ) {
+    return "mantas";
+  }
+  return "ceramica_otros";
 }
 
 export const STROOPS_PER_USDC = BigInt(10_000_000);
@@ -264,6 +342,7 @@ export interface PieceRecord {
   sorobanSymbol: string;
   createdAt: string;
   isDemoSeed?: boolean;
+  productSubcategory?: PieceSubcategory;
   suggestedPriceUsdc?: number;
   artisanRegistryId?: string;
   splitPresetId: SplitPresetId;

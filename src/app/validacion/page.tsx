@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 
 export default function ValidationPage() {
   return (
-    <div className="mx-auto max-w-3xl space-y-8 px-4 py-8 sm:space-y-10 sm:py-12">
+    <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:space-y-10 sm:px-6 sm:py-12">
       {/* Encabezado */}
       <section className="rounded-3xl border border-[#D8C8B4] bg-[#FBF8F3] p-6 shadow-sm sm:p-9">
         <p className="inline-flex items-center gap-2 rounded-full border border-[#D8C8B4] bg-[#EFE6D8] px-3 py-1 text-[11px] font-medium uppercase tracking-[0.16em] text-[#6E5B4B]">

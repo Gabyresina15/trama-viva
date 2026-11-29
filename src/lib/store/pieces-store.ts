@@ -3,8 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import { del, get, list, put } from "@vercel/blob";
 import {
+  CraftCategory,
   PieceMetadataPatch,
   PieceRecord,
+  PieceSubcategory,
   SupportReceiptRecord,
   serializeCanonicalPackage,
   sha256Hex,
@@ -105,13 +107,100 @@ export function generateSeedDemoWavBuffer(seedFreq = 293.66): Buffer {
   return buffer;
 }
 
+function buildCraftArtworkSvg(params: {
+  subcat: PieceSubcategory;
+  title: string;
+  locality: string;
+  bgStart: string;
+  bgEnd: string;
+}): string {
+  const motifs: Record<PieceSubcategory, string> = {
+    ponchos: `
+      <rect x="230" y="95" width="340" height="350" rx="14" fill="#7A1C18" stroke="#E8D8C8" stroke-opacity="0.35" stroke-width="2"/>
+      <rect x="252" y="95" width="22" height="350" fill="#161210"/>
+      <rect x="526" y="95" width="22" height="350" fill="#161210"/>
+      <polygon points="400,130 432,195 400,260 368,195" fill="#161210" stroke="#D9C3A9" stroke-width="2"/>
+      <line x1="400" y1="95" x2="400" y2="215" stroke="#F5EBE0" stroke-width="4"/>
+      <g stroke="#D9C3A9" stroke-opacity="0.55" stroke-width="2">
+        <line x1="245" y1="445" x2="245" y2="472"/><line x1="280" y1="445" x2="280" y2="472"/>
+        <line x1="315" y1="445" x2="315" y2="472"/><line x1="350" y1="445" x2="350" y2="472"/>
+        <line x1="385" y1="445" x2="385" y2="472"/><line x1="420" y1="445" x2="420" y2="472"/>
+        <line x1="455" y1="445" x2="455" y2="472"/><line x1="490" y1="445" x2="490" y2="472"/>
+        <line x1="525" y1="445" x2="525" y2="472"/><line x1="555" y1="445" x2="555" y2="472"/>
+      </g>`,
+    cuchillos: `
+      <g transform="rotate(-18 400 265)">
+        <path d="M165 265 L455 245 L495 265 L455 282 L165 275 Z" fill="#D9DEE2" stroke="#F8FAFC" stroke-width="2"/>
+        <line x1="195" y1="264" x2="445" y2="255" stroke="#94A3B8" stroke-width="2"/>
+        <rect x="452" y="236" width="22" height="56" rx="5" fill="#C8B28A" stroke="#F5EBE0" stroke-width="2"/>
+        <path d="M474 244 C540 242, 595 248, 625 264 C595 282, 540 286, 474 284 Z" fill="#5A3824" stroke="#D6B996" stroke-width="2.5"/>
+        <circle cx="515" cy="264" r="5" fill="#E2CFA9"/><circle cx="555" cy="264" r="5" fill="#E2CFA9"/><circle cx="592" cy="264" r="5" fill="#E2CFA9"/>
+      </g>`,
+    materas: `
+      <path d="M310 155 C310 105, 490 105, 490 155" fill="none" stroke="#C89B6E" stroke-width="10" stroke-linecap="round"/>
+      <rect x="275" y="155" width="250" height="285" rx="34" fill="#6E3F24" stroke="#E5C9A8" stroke-width="2.5"/>
+      <rect x="302" y="210" width="196" height="115" rx="14" fill="#8C5332" stroke="#E5C9A8" stroke-dasharray="6 5" stroke-width="2"/>
+      <polygon points="400,235 435,268 400,301 365,268" fill="none" stroke="#F5EBE0" stroke-width="2.2"/>
+      <line x1="400" y1="155" x2="400" y2="215" stroke="#E5C9A8" stroke-width="6"/>`,
+    mantas: `
+      <rect x="190" y="130" width="420" height="280" rx="10" fill="#6B3A26" stroke="#E8D8C8" stroke-opacity="0.4" stroke-width="2"/>
+      <rect x="190" y="175" width="420" height="32" fill="#A65A38" fill-opacity="0.75"/>
+      <rect x="190" y="330" width="420" height="32" fill="#A65A38" fill-opacity="0.75"/>
+      <g stroke="#F5EBE0" stroke-opacity="0.7" stroke-width="2.2" fill="none">
+        <polygon points="400,215 450,270 400,325 350,270"/>
+        <polygon points="290,225 330,270 290,315 250,270"/>
+        <polygon points="510,225 550,270 510,315 470,270"/>
+      </g>`,
+    chalecos: `
+      <path d="M295 115 L355 115 L400 185 L445 115 L505 115 L535 205 L515 430 L285 430 L265 205 Z" fill="#856A54" stroke="#F5EBE0" stroke-width="2.5"/>
+      <line x1="400" y1="185" x2="400" y2="430" stroke="#3B2D23" stroke-width="4"/>
+      <circle cx="400" cy="235" r="5" fill="#F5EBE0"/><circle cx="400" cy="285" r="5" fill="#F5EBE0"/><circle cx="400" cy="335" r="5" fill="#F5EBE0"/><circle cx="400" cy="385" r="5" fill="#F5EBE0"/>
+      <g stroke="#E8D8C8" stroke-opacity="0.45" stroke-width="2" fill="none">
+        <path d="M325 160 L340 180 L325 200 L340 220 L325 240 L340 260 L325 280 L340 300 L325 320"/>
+        <path d="M475 160 L460 180 L475 200 L460 220 L475 240 L460 260 L475 280 L460 300 L475 320"/>
+      </g>`,
+    gorros: `
+      <circle cx="400" cy="108" r="18" fill="#E8D8C8"/>
+      <path d="M265 320 C265 170, 335 120, 400 120 C465 120, 535 170, 535 320 L555 415 L495 365 L305 365 L245 415 Z" fill="#7C4D36" stroke="#F5EBE0" stroke-width="2.5"/>
+      <path d="M273 265 L527 265 M268 308 L532 308" stroke="#F5EBE0" stroke-width="3"/>
+      <g stroke="#F5EBE0" stroke-width="2" fill="none">
+        <polyline points="285,286 310,270 335,302 360,270 385,302 410,270 435,302 460,270 485,302 515,274"/>
+      </g>`,
+    mates: `
+      <line x1="445" y1="105" x2="405" y2="235" stroke="#CBD5E1" stroke-width="9" stroke-linecap="round"/>
+      <ellipse cx="400" cy="235" rx="75" ry="18" fill="#94A3B8" stroke="#F8FAFC" stroke-width="2"/>
+      <path d="M325 235 C305 325, 335 420, 400 420 C465 420, 495 325, 475 235 Z" fill="#6E3B23" stroke="#E8D8C8" stroke-width="2.5"/>`,
+    ceramica_otros: `
+      <ellipse cx="400" cy="145" rx="58" ry="16" fill="#5A2D1E" stroke="#E8D8C8" stroke-width="2.5"/>
+      <path d="M342 145 C355 190, 275 235, 285 335 C292 405, 345 435, 400 435 C455 435, 508 405, 515 335 C525 235, 445 190, 458 145 Z" fill="#8E422A" stroke="#F5EBE0" stroke-width="2.5"/>
+      <path d="M288 305 L512 305 M292 348 L508 348" stroke="#F5EBE0" stroke-opacity="0.65" stroke-width="2.5"/>`,
+  };
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
+    <defs>
+      <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="${params.bgStart}"/>
+        <stop offset="100%" stop-color="${params.bgEnd}"/>
+      </linearGradient>
+    </defs>
+    <rect width="800" height="600" fill="url(#bg)"/>
+    <circle cx="400" cy="275" r="210" fill="#ffffff" fill-opacity="0.04"/>
+    ${motifs[params.subcat]}
+    <text x="48" y="64" fill="#E6D5C3" fill-opacity="0.8" font-family="sans-serif" font-size="16" letter-spacing="3.5">EXPOSICIÓN DEMO · SALTA TESTNET</text>
+    <text x="48" y="532" fill="#FDF9F3" font-family="Georgia, serif" font-size="28" font-weight="bold">${params.title}</text>
+    <text x="48" y="565" fill="#D8C4B0" font-family="sans-serif" font-size="17">${params.locality}</text>
+  </svg>`;
+}
+
 function buildSeedRecord(params: {
   id: string;
   sorobanSymbol: string;
+  subcat: PieceSubcategory;
+  suggestedPriceUsdc: number;
   title: string;
   artisanName: string;
   locality: string;
-  category: "textil" | "ceramica";
+  category: CraftCategory;
   technique: string;
   materials: string[];
   makingTime: string;
@@ -120,7 +209,8 @@ function buildSeedRecord(params: {
   pt: string;
   artisanBps: number;
   freq: number;
-  svgAccent: string;
+  bgStart: string;
+  bgEnd: string;
 }): PieceRecord {
   const wav = generateSeedDemoWavBuffer(params.freq);
   const audioSha256 = sha256Hex(wav);
@@ -138,32 +228,22 @@ function buildSeedRecord(params: {
     process.env.NEXT_PUBLIC_EXPLORER_BASE ||
     "https://stellar.expert/explorer/testnet";
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
-    <defs>
-      <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#231915"/>
-        <stop offset="100%" stop-color="${params.svgAccent}"/>
-      </linearGradient>
-    </defs>
-    <rect width="800" height="600" fill="url(#bg)"/>
-    <g stroke="#e8d8c8" stroke-opacity="0.22" stroke-width="2" fill="none">
-      <path d="M0 140 L800 140 M0 460 L800 460"/>
-      <polygon points="400,170 490,300 400,430 310,300"/>
-      <polygon points="400,210 460,300 400,390 340,300"/>
-      <polygon points="220,230 270,300 220,370 170,300"/>
-      <polygon points="580,230 630,300 580,370 530,300"/>
-    </g>
-    <text x="48" y="92" fill="#f5ebe0" font-family="Georgia, serif" font-size="22" letter-spacing="3">PIEZA DE DEMOSTRACIÓN · TESTNET</text>
-    <text x="48" y="525" fill="#f5ebe0" font-family="Georgia, serif" font-size="30">${params.title}</text>
-    <text x="48" y="562" fill="#d6c2b0" font-family="sans-serif" font-size="18">${params.locality}</text>
-  </svg>`;
+  const svg = buildCraftArtworkSvg({
+    subcat: params.subcat,
+    title: params.title,
+    locality: params.locality,
+    bgStart: params.bgStart,
+    bgEnd: params.bgEnd,
+  });
 
   return {
     id: params.id,
     sorobanSymbol: params.sorobanSymbol,
     createdAt: "2026-11-26T16:00:00.000Z",
     isDemoSeed: true,
-    splitPresetId: "sala_colectiva",
+    productSubcategory: params.subcat,
+    suggestedPriceUsdc: params.suggestedPriceUsdc,
+    splitPresetId: params.artisanBps === 10000 ? "directo_100" : "sala_colectiva",
     artisanBps: params.artisanBps,
     salaBps: 10000 - params.artisanBps,
     salaAddress: DEFAULT_SALA,
@@ -206,45 +286,171 @@ function buildSeedRecord(params: {
 }
 
 const DEMO_SEEDS: Record<string, () => { record: PieceRecord; audio: Buffer }> = {
+  "pieza-demo-poncho": () => ({
+    record: buildSeedRecord({
+      id: "pieza-demo-poncho",
+      sorobanSymbol: "pieza_demo_poncho",
+      subcat: "ponchos",
+      suggestedPriceUsdc: 95,
+      title: "Poncho salteño tradicional de guarda y flecos",
+      artisanName: "Taller Tejedoras de Seclantás (Demo)",
+      locality: "Seclantás · Valles Calchaquíes",
+      category: "textil",
+      technique: "Urdido y tejido en telar criollo con costura de paños y flecos a mano",
+      materials: ["Lana merino hilada", "Tinte carmesí y luto", "Hilo torcido"],
+      makingTime: "22 días de telar y terminación",
+      transcriptEs:
+        "Muestra de exposición: poncho tradicional tejido paño por paño en telar criollo en Seclantás, respetando las franjas negras de guarda y el fleco anudado a mano.",
+      en: "Exhibition showcase: traditional Salta poncho woven panel by panel on a creole loom in Seclantás, featuring classic black mourning stripes and hand-knotted fringes.",
+      pt: "Amostra de exposição: poncho tradicional saltenho tecido em tear crioulo em Seclantás, respeitando as faixas pretas e franjas feitas à mão.",
+      artisanBps: 8500,
+      freq: 261.63,
+      bgStart: "#1F1412",
+      bgEnd: "#5E1914",
+    }),
+    audio: generateSeedDemoWavBuffer(261.63),
+  }),
+  "pieza-demo-cuchillo": () => ({
+    record: buildSeedRecord({
+      id: "pieza-demo-cuchillo",
+      sorobanSymbol: "pieza_demo_cuchillo",
+      subcat: "cuchillos",
+      suggestedPriceUsdc: 48,
+      title: "Cuchillo criollo encabado en guayacán y alpaca",
+      artisanName: "Taller Platería y Forja Salteña (Demo)",
+      locality: "Cerrillos · Valle de Lerma",
+      category: "plateria",
+      technique: "Forjado artesanal de hoja al carbono, virola cincelada en alpaca y vaina cosida a lezna",
+      materials: ["Acero al carbono", "Madera de guayacán", "Alpaca cincelada"],
+      makingTime: "5 días de forja y cincelado",
+      transcriptEs:
+        "Muestra de exposición: cuchillo regional forjado y templado en taller familiar, encabado en madera dura de guayacán estacionado con botón y virola cincelados en alpaca.",
+      en: "Exhibition showcase: regional gaucho knife forged and tempered in a family workshop, fitted with seasoned guayacán hardwood and hand-chiseled nickel silver.",
+      pt: "Amostra de exposição: faca regional forjada artesanalmente com cabo de madeira guayacán e detalhes cinzelados em alpaca.",
+      artisanBps: 8500,
+      freq: 329.63,
+      bgStart: "#181C20",
+      bgEnd: "#3E3127",
+    }),
+    audio: generateSeedDemoWavBuffer(329.63),
+  }),
+  "pieza-demo-matera": () => ({
+    record: buildSeedRecord({
+      id: "pieza-demo-matera",
+      sorobanSymbol: "pieza_demo_matera",
+      subcat: "materas",
+      suggestedPriceUsdc: 34,
+      title: "Matera rígida en cuero de suela y frente de chaguar",
+      artisanName: "Taller Talabartería y Fibra (Demo)",
+      locality: "Chicoana · Salta",
+      category: "cesteria",
+      technique: "Costura de talabartería con tiento crudo y aplique tejido en fibra vegetal de chaguar",
+      materials: ["Cuero de suela curtido vegetal", "Fibra de chaguar", "Tiento de potro"],
+      makingTime: "4 días de corte, tejido y costura",
+      transcriptEs:
+        "Muestra de exposición: matera salteña cosida a mano con cuero curtido al quebracho e inserto frontal de fibra de chaguar teñida con resinas del monte.",
+      en: "Exhibition showcase: hand-stitched Salta mate bag crafted from vegetable-tanned saddle leather with a natural chaguar plant-fiber woven front.",
+      pt: "Amostra de exposição: bolsa mateira costurada à mão em couro curtido vegetal com detalhe frontal tecido em fibra de chaguar.",
+      artisanBps: 8500,
+      freq: 311.13,
+      bgStart: "#211711",
+      bgEnd: "#5C3822",
+    }),
+    audio: generateSeedDemoWavBuffer(311.13),
+  }),
   "pieza-demo-telar": () => ({
     record: buildSeedRecord({
       id: "pieza-demo-telar",
       sorobanSymbol: "pieza_demo_telar",
-      title: "Camino de mesa en telar criollo y nogal",
-      artisanName: "Muestra de Taller (Demo Testnet)",
-      locality: "Valles Calchaquíes · Sala Colectiva Salta",
+      subcat: "mantas",
+      suggestedPriceUsdc: 65,
+      title: "Manta y camino en telar criollo teñido con nogal",
+      artisanName: "Muestra de Taller Calchaquí (Demo)",
+      locality: "Cachi · Valles Calchaquíes",
       category: "textil",
       technique: "Telar criollo de pedales y teñido en olla con cáscara de nogal",
-      materials: ["Lana de oveja hilada a huso", "Tinte natural de nogal"],
+      materials: ["Fibra de llama y oveja", "Tinte natural de nogal"],
       makingTime: "9 días de urdido y tejido",
       transcriptEs:
-        "Pieza de demostración técnica para Testnet: este tapiz representa las piezas que llegan en consignación desde los Valles Calchaquíes a las salas asociativas de Salta Capital, vinculando el relato oral con el reparto directo en USDC.",
-      en: "Technical Testnet demonstration piece: this textile represents pieces consigned from the Calchaquí Valleys to cooperative rooms in Salta Capital, linking oral memory with atomic USDC settlement.",
-      pt: "Peça de demonstração técnica na Testnet: este tecido representa as obras enviadas em consignação dos Vales Calchaquíes às salas cooperativas de Salta Capital, unindo memória oral e pagamento direto em USDC.",
+        "Muestra de exposición: manta tejida a pala y telar en los Valles Calchaquíes con lanas naturales teñidas con cáscara de nuez.",
+      en: "Exhibition showcase: handwoven blanket from the Calchaquí Valleys crafted on a creole loom using natural walnut-dyed wool.",
+      pt: "Amostra de exposição: manta tecida em tear crioulo nos Vales Calchaquíes com lã natural tingida com casca de nogueira.",
       artisanBps: 8500,
       freq: 293.66,
-      svgAccent: "#5c2c1d",
+      bgStart: "#231915",
+      bgEnd: "#5C2C1D",
     }),
     audio: generateSeedDemoWavBuffer(293.66),
+  }),
+  "pieza-demo-chaleco": () => ({
+    record: buildSeedRecord({
+      id: "pieza-demo-chaleco",
+      sorobanSymbol: "pieza_demo_chaleco",
+      subcat: "chalecos",
+      suggestedPriceUsdc: 42,
+      title: "Chaleco tejido a mano en lana cruda y botones de madera",
+      artisanName: "Cooperativa Hilanderas de Molinos (Demo)",
+      locality: "Molinos · Valles Calchaquíes",
+      category: "textil",
+      technique: "Hilado a huso (pushka) y tejido a dos agujas con punto trenzado",
+      materials: ["Lana cruda de oveja", "Botones de algarrobo"],
+      makingTime: "7 días de hilado y tejido",
+      transcriptEs:
+        "Muestra de exposición: chaleco abrigado tejido con lana pura sin teñir, respetando el color crudo natural del vellón y botones tallados en algarrobo.",
+      en: "Exhibition showcase: warm hand-knit vest made with undyed hand-spun sheep wool and carved carob wood buttons.",
+      pt: "Amostra de exposição: colete tecido à mão em lã pura crua fiada em fuso com botões de madeira de alfarrobeira.",
+      artisanBps: 8500,
+      freq: 369.99,
+      bgStart: "#241E1A",
+      bgEnd: "#5A4738",
+    }),
+    audio: generateSeedDemoWavBuffer(369.99),
+  }),
+  "pieza-demo-gorro": () => ({
+    record: buildSeedRecord({
+      id: "pieza-demo-gorro",
+      sorobanSymbol: "pieza_demo_gorro",
+      subcat: "gorros",
+      suggestedPriceUsdc: 22,
+      title: "Gorro andino tejido en fibra de alpaca y lana",
+      artisanName: "Comunidad Tejedoras de la Puna (Demo)",
+      locality: "San Antonio de los Cobres · Puna Salteña",
+      category: "textil",
+      technique: "Tejido circular a cinco agujas con guarda geométrica puneña",
+      materials: ["Fibra suave de alpaca", "Lana de oveja de altura"],
+      makingTime: "3 días de labor",
+      transcriptEs:
+        "Muestra de exposición: gorro de abrigo con orejeras tejido en San Antonio de los Cobres mezclando suavidad de alpaca y lana de oveja en tonos naturales de la Puna.",
+      en: "Exhibition showcase: high-altitude Andean winter hat hand-knit in San Antonio de los Cobres blending soft alpaca fiber and sheep wool.",
+      pt: "Amostra de exposição: gorro andino tecido à mão em San Antonio de los Cobres com fibra macia de alpaca e lã natural da Puna.",
+      artisanBps: 10000,
+      freq: 392.0,
+      bgStart: "#1F1916",
+      bgEnd: "#4E3529",
+    }),
+    audio: generateSeedDemoWavBuffer(392.0),
   }),
   "pieza-demo-ceramica": () => ({
     record: buildSeedRecord({
       id: "pieza-demo-ceramica",
       sorobanSymbol: "pieza_demo_ceramica",
+      subcat: "ceramica_otros",
+      suggestedPriceUsdc: 28,
       title: "Vasija bruñida a piedra con engobe mineral",
-      artisanName: "Muestra de Alfarería (Demo Testnet)",
-      locality: "Quebrada y Valles · Sala Colectiva Salta",
+      artisanName: "Muestra de Alfarería (Demo)",
+      locality: "Animaná · Valles Calchaquíes",
       category: "ceramica",
       technique: "Modelado a rollo, engobe de arcillas locales y bruñido con canto rodado",
       materials: ["Arcilla roja recolectada", "Pigmentos minerales"],
-      makingTime: "6 días entre modelado, secado y horneado a leña",
+      makingTime: "6 días entre modelado y horneado a leña",
       transcriptEs:
-        "Pieza de demostración técnica para Testnet: alfarería modelada a mano sin torno, con sello criptográfico SHA-256 y custodia en contrato Soroban para creadores sin billetera previa.",
-      en: "Technical Testnet demonstration piece: hand-coiled pottery without a wheel, featuring SHA-256 cryptographic sealing and Soroban smart-contract escrow for artisans without a prior wallet.",
-      pt: "Peça de demostración técnica na Testnet: cerâmica modelada à mão sem torno, com selo criptográfico SHA-256 e custódia em contrato Soroban para artesãos sem carteira prévia.",
+        "Muestra de exposición: alfarería modelada a mano sin torno, bruñida con piedra de río y horneada a leña.",
+      en: "Exhibition showcase: hand-coiled pottery shaped without a wheel, river-stone burnished and wood-fired.",
+      pt: "Amostra de exposição: cerâmica modelada à mão sem torno, polida com pedra de rio e queimada a lenha.",
       artisanBps: 8500,
       freq: 349.23,
-      svgAccent: "#3f2e21",
+      bgStart: "#211814",
+      bgEnd: "#523222",
     }),
     audio: generateSeedDemoWavBuffer(349.23),
   }),
@@ -486,6 +692,16 @@ export async function listPieces(): Promise<PieceRecord[]> {
     }
   }
 
+  for (const item of records) {
+    if (DEMO_SEEDS[item.id]) {
+      const freshSeed = DEMO_SEEDS[item.id]().record;
+      item.isDemoSeed = true;
+      item.photoFallbackSvg = freshSeed.photoFallbackSvg;
+      item.productSubcategory = item.productSubcategory || freshSeed.productSubcategory;
+      item.suggestedPriceUsdc = item.suggestedPriceUsdc || freshSeed.suggestedPriceUsdc;
+    }
+  }
+
   return records.sort((a, b) => {
     const aSeed = Boolean(a.isDemoSeed);
     const bSeed = Boolean(b.isDemoSeed);
@@ -504,7 +720,13 @@ export async function updatePieceMetadata(
 
   const updated: PieceRecord = {
     ...existing,
-    isDemoSeed: false,
+    isDemoSeed: Boolean(DEMO_SEEDS[normalized]),
+    productSubcategory:
+      patch.productSubcategory === null
+        ? undefined
+        : patch.productSubcategory !== undefined
+        ? patch.productSubcategory
+        : existing.productSubcategory,
     suggestedPriceUsdc:
       patch.suggestedPriceUsdc === null
         ? undefined

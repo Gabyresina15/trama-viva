@@ -21,9 +21,9 @@ const editorialSerif = Cormorant_Garamond({
 });
 
 export const metadata: Metadata = {
-  title: "Trama Viva · La voz de quien lo hizo",
+  title: "Trama Viva · Exposición Artesanal & Memoria Oral de Salta",
   description:
-    "Pasaporte oral verificable y liquidación directa en USDC sobre Stellar Soroban para artesanos y salas colectivas de Salta.",
+    "Pasaporte oral verificable, doblaje IA trilingüe y liquidación atómica en USDC sobre Stellar Soroban para artesanos y salas colectivas de Salta.",
 };
 
 export default function RootLayout({
@@ -36,31 +36,57 @@ export default function RootLayout({
       lang="es"
       className={`${geistSans.variable} ${geistMono.variable} ${editorialSerif.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#F6F0E6] text-[#1F1916] selection:bg-[#A64429]/20">
-        <header className="sticky top-0 z-30 border-b border-[#DED2C2] bg-[#F6F0E6]/92 backdrop-blur-md">
-          <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-y-2 px-4 py-3">
-            <Link href="/" className="group flex items-baseline gap-2">
-              <span className="font-serif text-2xl font-semibold tracking-tight text-[#1F1916]">
-                Trama Viva
-              </span>
-              <span className="hidden text-xs uppercase tracking-[0.18em] text-[#786758] sm:inline">
-                Salta · Memoria Viva
-              </span>
-            </Link>
-            <HeaderAuthNav />
-          </div>
-        </header>
+      <body className="min-h-full flex flex-col bg-[#F6F0E6] text-[#191411] selection:bg-[#A64429]/20">
+        <HeaderAuthNav />
 
         <main className="flex-1">{children}</main>
 
-        <footer className="border-t border-[#DED2C2] bg-[#EFE6D8] py-6 text-xs text-[#6B5B4E]">
-          <div className="mx-auto flex max-w-3xl flex-col gap-2 px-4 sm:flex-row sm:items-center sm:justify-between">
-            <p>
-              <strong>Trama Viva</strong> · Memoria, Arte y Territorio (Salta · FLAT 2026)
-            </p>
-            <p className="font-mono text-[11px] text-[#7D6C5E]">
-              Red de pruebas Stellar Testnet · Fondos demostrativos sin valor comercial
-            </p>
+        <footer className="no-print mt-12 border-t border-[#DDD0BE] bg-[#EDE3D4] py-8 text-xs text-[#5E4F42]">
+          <div className="mx-auto grid max-w-6xl gap-6 px-4 sm:grid-cols-3 sm:px-6">
+            <div>
+              <p className="font-serif text-xl font-bold text-[#191411]">
+                Trama Viva · Salta
+              </p>
+              <p className="mt-1 leading-relaxed">
+                Patrimonio oral vivo y liquidación programable sin intermediarios
+                para salas asociativas y ferias artesanales del NOA.
+              </p>
+            </div>
+
+            <div>
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#7A5338]">
+                Accesos directos
+              </p>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 font-medium">
+                <Link href="/" className="hover:text-[#9E3520] hover:underline">
+                  Exposición
+                </Link>
+                <Link href="/sala" className="hover:text-[#9E3520] hover:underline">
+                  Panel de Sala
+                </Link>
+                <Link href="/artesana" className="hover:text-[#9E3520] hover:underline">
+                  Retiro Artesano
+                </Link>
+                <Link href="/etiquetas" className="hover:text-[#9E3520] hover:underline">
+                  Etiquetas A4
+                </Link>
+                <Link href="/validacion" className="hover:text-[#9E3520] hover:underline">
+                  Validación Salta
+                </Link>
+              </div>
+            </div>
+
+            <div className="sm:text-right">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#23533D]">
+                Stellar Soroban Testnet · Circle USDC SAC
+              </p>
+              <p className="mt-1 font-mono text-[11px] text-[#6E5E50]">
+                Contrato CDK6FD…SYIDR · Fondos demostrativos sin valor comercial
+              </p>
+              <p className="mt-1 text-[11px] text-[#7D6C5E]">
+                Alineado a Ley Prov. N° 7.237 y Ord. Mun. N° 14.456
+              </p>
+            </div>
           </div>
         </footer>
       </body>
