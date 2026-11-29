@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { QrCodeSvg } from "@/components/QrCodeSvg";
 import {
   toCreatorSlug,
   type PaymentKind,
@@ -13,7 +12,6 @@ import {
 import { LANGUAGE_OPTIONS, UI_COPY, type Language } from "./ui-copy";
 
 const DONATION_OPTIONS = [2, 5, 10];
-const PRODUCTION_BASE_URL = "https://trama-viva-cjwf.vercel.app";
 
 type PieceLookup =
   | { status: "loading" | "unlinked" | "error" }
@@ -63,7 +61,6 @@ function PiecePublicInner({
   const [usingSpeechFallback, setUsingSpeechFallback] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  const [showQrModal, setShowQrModal] = useState(false);
   const [giftFallbackUrl, setGiftFallbackUrl] = useState<string | null>(null);
   const [giftCopied, setGiftCopied] = useState(false);
 
@@ -423,7 +420,6 @@ function PiecePublicInner({
     effectiveAmount - Number(artisanSharePreview)
   ).toFixed(2);
   const creatorSlug = toCreatorSlug(craftMetadata.artisanMentionedName);
-  const publicQrUrl = `${PRODUCTION_BASE_URL}/p/${piece.id}`;
 
   const imgSrc = piece.photoFileName
     ? `/api/pieces/${piece.id}/media?kind=photo`
@@ -626,23 +622,14 @@ function PiecePublicInner({
           </div>
         </div>
 
-        {/* Acciones de Regalo + Ver QR real */}
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <button
-            type="button"
-            onClick={shareGift}
-            className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#A64429] bg-[#F6EFE4] px-4 py-2.5 text-xs font-semibold text-[#78311F] transition hover:bg-[#EFE6D8] sm:col-span-2"
-          >
-            <span>🎁 {copy.shareGift}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowQrModal(true)}
-            className="flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-[#CBB8A1] bg-white px-4 py-2.5 text-xs font-semibold text-[#2E241E] transition hover:border-[#1F1916]"
-          >
-            <span>📱 {copy.showQrButton}</span>
-          </button>
-        </div>
+        {/* Acción limpia de Regalo */}
+        <button
+          type="button"
+          onClick={shareGift}
+          className="mt-3 flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#A64429] bg-[#F6EFE4] px-4 py-2.5 text-xs font-semibold text-[#78311F] transition hover:bg-[#EFE6D8]"
+        >
+          <span>🎁 {copy.shareGift}</span>
+        </button>
 
         {giftFallbackUrl && (
           <button
@@ -656,38 +643,6 @@ function PiecePublicInner({
         <div role="status" className="text-center text-xs text-[#5B4C40]">
           {giftCopied && <p className="mt-2">{copy.giftCopied}</p>}
         </div>
-
-        {/* Modal de Etiqueta QR escaneable */}
-        {showQrModal && (
-          <div className="mt-3 rounded-2xl border-2 border-dashed border-[#A64429]/50 bg-white p-5 text-center shadow-sm">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#8C5B3E]">
-                {copy.qrModalTitle} · {piece.id}
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowQrModal(false)}
-                className="cursor-pointer rounded-full border border-[#D8C8B4] px-2.5 py-1 text-xs font-semibold text-[#4B3E35]"
-              >
-                {copy.closeQrModal} ✕
-              </button>
-            </div>
-            <div className="my-3 inline-block rounded-xl border border-[#E6DACB] bg-white p-2.5">
-              <QrCodeSvg
-                value={publicQrUrl}
-                margin={2}
-                errorCorrectionLevel="M"
-                fgColor="#1F1916"
-                bgColor="#FFFFFF"
-                title={`QR ${piece.id}`}
-                className="h-44 w-44"
-              />
-            </div>
-            <p className="break-all font-mono text-[11px] text-[#5B4C40]">
-              {publicQrUrl}
-            </p>
-          </div>
-        )}
 
         {/* Ficha cultural extraída */}
         {(craftMetadata.technique ||

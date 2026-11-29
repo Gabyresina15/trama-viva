@@ -61,6 +61,7 @@ export default function SalaDashboardPage() {
   const [draft, setDraft] = useState<EditDraft | null>(null);
   const [qrModalPiece, setQrModalPiece] = useState<PieceRecord | null>(null);
   const [qrCopied, setQrCopied] = useState(false);
+  const [showDemoSeedsInCrud, setShowDemoSeedsInCrud] = useState(false);
   const [demoAccount, setDemoAccount] = useState<DemoAccount | null>(null);
 
   async function reloadAll() {
@@ -343,36 +344,8 @@ export default function SalaDashboardPage() {
           Diseñado para presidentes de asociaciones del{" "}
           <strong>Mercado Artesanal de Salta</strong> y coordinadores de feria:
           rendición automática 85/15 sin planillas manuales, ranking de obras más
-          demandadas, vitrinas por artesano y edición curatorial de etiquetas.
+          demandadas, vitrinas por artesano y edición curatorial.
         </p>
-
-        {/* Cambio rápido de vista por rol (reemplaza login bloqueante en Testnet) */}
-        <div className="mt-5 flex flex-wrap gap-2 border-t border-[#E6DACB] pt-4 text-xs">
-          <span className="self-center font-semibold text-[#6B5B4E]">
-            Probar rol en 1 clic:
-          </span>
-          <span className="rounded-full bg-[#1F1916] px-3.5 py-1.5 font-semibold text-white">
-            1. Presidencia / Sala (Actual)
-          </span>
-          <Link
-            href="/artesana"
-            className="rounded-full border border-[#CBB8A1] bg-white px-3.5 py-1.5 font-medium text-[#2E241E] hover:border-[#A64429]"
-          >
-            2. Billetera de Artesana (Retiro claim) →
-          </Link>
-          <Link
-            href="/crear"
-            className="rounded-full border border-[#CBB8A1] bg-white px-3.5 py-1.5 font-medium text-[#2E241E] hover:border-[#A64429]"
-          >
-            3. Vendedor en Puesto (+ Grabar) →
-          </Link>
-          <Link
-            href="/etiquetas"
-            className="rounded-full border border-[#CBB8A1] bg-white px-3.5 py-1.5 font-medium text-[#2E241E] hover:border-[#A64429]"
-          >
-            4. Imprimir Plancha QR A4 →
-          </Link>
-        </div>
       </section>
 
       {/* 4 KPIs de Ventas y Custodia */}
@@ -569,12 +542,6 @@ export default function SalaDashboardPage() {
               {qrCopied ? "✓ Enlace QR copiado" : "Copiar enlace del QR"}
             </button>
             <Link
-              href="/etiquetas"
-              className="rounded-full border border-[#CBB8A1] bg-[#FBF8F3] px-4 py-2 font-semibold text-[#2E241E] hover:border-[#A64429]"
-            >
-              Imprimir en plancha A4 →
-            </Link>
-            <Link
               href={`/p/${qrModalPiece.id}`}
               className="rounded-full border border-[#1F1916] px-4 py-2 font-semibold text-[#1F1916] hover:bg-[#1F1916] hover:text-white"
             >
@@ -602,27 +569,40 @@ export default function SalaDashboardPage() {
         </div>
       )}
 
-      {/* Gestión CRUD de todas las piezas */}
+      {/* Gestión CRUD limpia: primero piezas reales grabadas */}
       <section className="rounded-3xl border border-[#DED2C2] bg-[#FBF8F3] p-5 sm:p-7">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h2 className="font-serif text-2xl font-semibold text-[#1F1916]">
-              Inventario de etiquetas QR (Editar · Reprocesar IA · Eliminar)
+              Gestión de Piezas Activas (Editar · Reprocesar IA · Eliminar)
             </h2>
             <p className="mt-0.5 text-xs text-[#6B5B4E]">
               Editar textos o traducciones conserva intacta la huella SHA-256 del audio original sellada en Soroban.
             </p>
           </div>
-          <Link
-            href="/crear"
-            className="rounded-full bg-[#A64429] px-4 py-2 text-xs font-semibold text-white hover:bg-[#8C361E]"
-          >
-            + Vincular nueva pieza
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowDemoSeedsInCrud((v) => !v)}
+              className="cursor-pointer rounded-full border border-[#CBB8A1] bg-white px-3.5 py-2 text-xs font-medium text-[#4B3E35] hover:border-[#191411]"
+            >
+              {showDemoSeedsInCrud
+                ? "Ocultar muestras demo"
+                : "Ver también muestras de exposición"}
+            </button>
+            <Link
+              href="/crear"
+              className="rounded-full bg-[#A64429] px-4 py-2 text-xs font-semibold text-white hover:bg-[#8C361E]"
+            >
+              + Grabar nueva pieza
+            </Link>
+          </div>
         </div>
 
         <div className="mt-5 space-y-4">
-          {pieces.map((piece) => {
+          {pieces
+            .filter((p) => showDemoSeedsInCrud || !p.isDemoSeed)
+            .map((piece) => {
             const isEditing = editingId === piece.id && draft !== null;
             const isBusy = busyId === piece.id;
 

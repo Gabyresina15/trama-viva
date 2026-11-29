@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="public/trama-viva-logo.png" alt="Trama Viva Logo" width="180" />
+</p>
+
 # Trama Viva — La voz viva de quien lo hizo y un pago directo a su mano
 
 > **Hackathon SIN COORDENADAS · FLAT 2026 (BAF × Stellar)**

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { TramaVivaLogoMark } from "@/components/TramaVivaLogoMark";
 import {
   DemoAccount,
   getStoredDemoAccount,
@@ -12,8 +13,7 @@ import {
 const NAV_LINKS = [
   { href: "/", label: "Exposición" },
   { href: "/sala", label: "Panel de Sala" },
-  { href: "/artesana", label: "Cobros Artesano" },
-  { href: "/etiquetas", label: "Etiquetas QR" },
+  { href: "/artesana", label: "Mis Cobros" },
   { href: "/validacion", label: "Validación" },
 ];
 
@@ -47,27 +47,13 @@ function HeaderAuthNavInner() {
       <div className="salta-guarda-stripe h-1 w-full" aria-hidden="true" />
 
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        {/* Marca editorial */}
+        {/* Marca editorial con Logo oficial */}
         <Link
           href="/"
           onClick={() => setMobileOpen(false)}
           className="group flex items-center gap-3"
         >
-          <span
-            aria-hidden="true"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#8E2B1D] to-[#2A1B16] text-[#FDF9F3] shadow-xs transition group-hover:scale-105"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              className="h-5 w-5"
-            >
-              <path d="M12 3L20 12L12 21L4 12L12 3Z" />
-              <path d="M12 7.5L16.5 12L12 16.5L7.5 12L12 7.5Z" />
-            </svg>
-          </span>
+          <TramaVivaLogoMark className="h-10 w-10 shrink-0 shadow-xs transition group-hover:scale-105" />
           <div className="leading-tight">
             <span className="block font-serif text-2xl font-bold tracking-tight text-[#191411]">
               Trama Viva

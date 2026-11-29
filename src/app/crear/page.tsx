@@ -127,8 +127,10 @@ function CrearFormInner() {
           .map((p) => p.id.toLowerCase());
         setOccupiedIds(recorded);
         if (!explicitIdParam) {
-          const firstFree = STICKER_PRESETS.find((s) => !recorded.includes(s));
-          if (firstFree) setPieceId(firstFree);
+          const firstFree =
+            STICKER_PRESETS.find((s) => !recorded.includes(s)) ||
+            `pieza-${Date.now().toString(36).slice(-4)}`;
+          setPieceId(firstFree);
         }
       })
       .catch(() => {});
@@ -399,53 +401,13 @@ function CrearFormInner() {
           Registro rápido en puesto · Menos de 45 segundos
         </span>
         <h1 className="mt-1 font-serif text-3xl font-semibold text-[#1F1916]">
-          Vincular la voz a una pieza
+          Registrar una nueva pieza
         </h1>
 
-        {/* Paso 1: Etiqueta QR física */}
-        <div className="mt-5">
-          <label className="block text-xs font-semibold uppercase tracking-wider text-[#5B4C40]">
-            1. Etiqueta QR de la pieza
-          </label>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {STICKER_PRESETS.map((id) => {
-              const isOccupied = occupiedIds.includes(id);
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setPieceId(id)}
-                  className={`rounded-full px-3 py-1.5 font-mono text-xs transition ${
-                    pieceId === id
-                      ? "bg-[#1F1916] text-[#F6F0E6]"
-                      : isOccupied
-                      ? "border border-[#2B5B44]/40 bg-[#E9F2EC] text-[#1E4432]"
-                      : "border border-[#D8C8B4] bg-white text-[#57493E] hover:border-[#1F1916]"
-                  }`}
-                >
-                  {id} {isOccupied ? "· Activa" : ""}
-                </button>
-              );
-            })}
-          </div>
-          {occupiedIds.includes(pieceId.trim().toLowerCase()) && (
-            <p className="mt-1.5 text-[11px] font-medium text-[#8A5229]">
-              Aviso: {pieceId} ya tiene una pieza activa. Si guardás acá, reemplazarás su grabación (o elegí una etiqueta libre arriba).
-            </p>
-          )}
-          <input
-            type="text"
-            value={pieceId}
-            onChange={(e) => setPieceId(e.target.value)}
-            placeholder="ej. pieza-01"
-            className="mt-2 w-full rounded-2xl border border-[#D8C8B4] bg-white px-3.5 py-2 font-mono text-xs text-[#1F1916] focus:border-[#A64429] focus:outline-none"
-          />
-        </div>
-
-        {/* Paso 2: Foto de la pieza */}
+        {/* Paso 1: Foto de la pieza */}
         <div className="mt-6">
           <label className="block text-xs font-semibold uppercase tracking-wider text-[#5B4C40]">
-            2. Foto de la artesanía
+            1. Foto de la artesanía
           </label>
           <div className="mt-2 flex items-center gap-3">
             <label className="flex-1 cursor-pointer rounded-2xl border border-dashed border-[#BFA992] bg-white px-4 py-3.5 text-center text-xs font-medium text-[#4B3E35] transition hover:border-[#A64429] hover:text-[#A64429]">
@@ -472,7 +434,7 @@ function CrearFormInner() {
         {/* Paso 3: Voz de quien la hizo */}
         <div className="mt-6">
           <label className="block text-xs font-semibold uppercase tracking-wider text-[#5B4C40]">
-            3. La voz de quien la hizo (15 a 25 seg)
+            2. La voz de quien la hizo (15 a 25 seg)
           </label>
           <p className="mt-1 text-xs text-[#6B5B4E]">
             Guía sugerida:{" "}
@@ -534,7 +496,7 @@ function CrearFormInner() {
         {/* Paso 4: Rubro y Acuerdo de reparto */}
         <div className="mt-6">
           <label className="block text-xs font-semibold uppercase tracking-wider text-[#5B4C40]">
-            4. Oficio y acuerdo de cobro directo
+            3. Tipo de pieza, precio y acuerdo de cobro
           </label>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {PIECE_SUBCATEGORIES.map((sub) => (
@@ -633,6 +595,18 @@ function CrearFormInner() {
                 placeholder="Paraje / Localidad (ej. Seclantás)"
                 className="rounded-xl border border-[#D8C8B4] bg-white px-3 py-2 text-xs"
               />
+              <input
+                type="text"
+                value={pieceId}
+                onChange={(e) => setPieceId(e.target.value)}
+                placeholder="Código de pieza (auto)"
+                className="rounded-xl border border-[#D8C8B4] bg-white px-3 py-2 font-mono text-xs sm:col-span-2"
+              />
+              {occupiedIds.includes(pieceId.trim().toLowerCase()) && (
+                <p className="text-[11px] font-medium text-[#8A5229] sm:col-span-2">
+                  Nota: el código {pieceId} ya existe y actualizará esa pieza.
+                </p>
+              )}
             </div>
           )}
         </div>

@@ -65,10 +65,7 @@ export default function RootLayout({
                   Panel de Sala
                 </Link>
                 <Link href="/artesana" className="hover:text-[#9E3520] hover:underline">
-                  Retiro Artesano
-                </Link>
-                <Link href="/etiquetas" className="hover:text-[#9E3520] hover:underline">
-                  Etiquetas A4
+                  Mis Cobros
                 </Link>
                 <Link href="/validacion" className="hover:text-[#9E3520] hover:underline">
                   Validación Salta
