@@ -4,6 +4,7 @@ import {
   externalUsabilityChecks,
   paymentRailsComparison,
   productLearnings,
+  saltaInstitutionalEcosystem,
   verifiedProblemSources,
 } from "@/data/field-validation";
 
@@ -120,10 +121,47 @@ export default function ValidationPage() {
         </div>
       </section>
 
-      {/* 3. Qué aprendimos y qué cambiamos (Antes / Después) */}
+      {/* 3. Mapa real de adopción en Salta (Comercial vs. Aval Público) */}
+      <section className="rounded-3xl border border-[#DED2C2] bg-[#FBF8F3] p-5 sm:p-7">
+        <h2 className="font-serif text-3xl font-semibold text-[#1F1916]">
+          3. Quién paga, quién cobra y quién avala en Salta
+        </h2>
+        <p className="mt-2 text-xs leading-relaxed text-[#57493E]">
+          Diferenciamos estrictamente a los <strong>actores comerciales privados</strong>{" "}
+          (cooperativas concesionarias y feriantes que operan los cobros) de los{" "}
+          <strong>organismos culturales estatales</strong> (que otorgan aval normativo sin
+          tocar ni custodiar fondos en criptoactivos).
+        </p>
+
+        <div className="mt-4 space-y-3">
+          {saltaInstitutionalEcosystem.map((item) => (
+            <div
+              key={item.actor}
+              className="rounded-2xl border border-[#E3D6C5] bg-white p-4 text-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-serif text-lg font-semibold text-[#1F1916]">
+                  {item.actor}
+                </h3>
+                <span className="rounded-full bg-[#E9F2EC] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#1E4432]">
+                  {item.splitMode}
+                </span>
+              </div>
+              <p className="mt-1 font-mono text-[10px] text-[#8C5B3E]">
+                Marco real: {item.legalFramework} · Rol: {item.roleInTramaViva}
+              </p>
+              <p className="mt-1.5 leading-relaxed text-[#4B3E35]">
+                {item.whyTheyAdopt}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 4. Qué aprendimos y qué cambiamos (Antes / Después) */}
       <section className="rounded-3xl border border-[#DED2C2] bg-[#EFE6D8] p-5 sm:p-7">
         <h2 className="font-serif text-3xl font-semibold leading-tight text-[#1F1916]">
-          3. Qué aprendimos → Cambios aplicados al producto
+          4. Qué aprendimos → Cambios aplicados al producto
         </h2>
 
         <div className="mt-5 space-y-6">
@@ -172,7 +210,7 @@ export default function ValidationPage() {
             id="usability-evidence"
             className="font-serif text-3xl font-semibold text-[#1F1916]"
           >
-            4. Pruebas verificables en Stellar Testnet
+            5. Pruebas verificables en Stellar Testnet
           </h2>
           <Link
             href="/p/pieza-demo-telar"

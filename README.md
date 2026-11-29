@@ -26,8 +26,11 @@ A partir de nuestro relevamiento tarifario real y la mentoría de negocio durant
    - **Stellar entra donde los rieles locales pierden o no llegan:** cobros a turistas que operan USDC o frente al **`~10,9 %` de descuento total que sufren las tarjetas de crédito extranjeras**, más aportes/encargos internacionales post-venta cuando la artesanía viaja o se entrega como regalo. Al acumular el `85 %` en el contrato Soroban, la artesana retira montos consolidados mediante rampas/Anchors de bajo spread (`~0,4 % – 1 %`) en lugar de perder margen en comisiones fijas mínimas.
 2. **Por qué la Sala / Asociación adopta las etiquetas:**
    - En Salta el problema principal reportado en el Mercado Artesanal es la baja conversión (*"el turista recorre, conoce, pero compra muy poco"*, Rosa Girón, julio 2026). La etiqueta con la voz real del creador y desglose de impacto aumenta la decisión de compra y le liquida a la Sala su **`15 %` en el acto**, sumándole además ingresos pasivos sobre reconocimientos y encargos posteriores desde el exterior y resolviendo sin planillas manuales la rendición de cuentas hacia socios del interior.
-3. **Sostenibilidad de la plataforma *(hipótesis comercial a escalar)*:**
-   - Comisión liviana del **`2 %`** descontada atómicamente solo sobre transacciones internacionales en USDC + licencia B2B institucional para mercados artesanales provinciales, cooperativas de comercio justo (como COMAR o Arte y Esperanza) y tiendas de museos.
+3. **Arquitectura institucional realista en Salta (Actores comerciales vs. Aval estatal):**
+   - **Usuarios comerciales directos:** las **Asociaciones y Cooperativas concesionarias del Mercado Artesanal** (ej. *Caykus, Caimanta, La Estación*, adjudicatarias exclusivas por pliego provincial en modo `85/15` desde `/sala`) y los **feriantes productores de Paseo de los Poetas y Balcarce** (regidos por la **Ordenanza Municipal N° 14.456**, operando en modo `100 % directo` sin retención).
+   - **Aliados de sello patrimonial (sin manejo de fondos públicos):** la **Secretaría de Cultura de la Provincia** (autoridad del **Registro Provincial de Artesanos — Ley N° 7.237 / Decreto N° 2.260/04**) y la **Casa de la Cultura** utilizan el sello `SHA-256` + N.º de Carnet para certificar autenticidad contra la reventa industrial y activar cédulas museográficas habladas, sin que Tesorería estatal toque criptoactivos.
+4. **Sostenibilidad de la plataforma *(hipótesis comercial a escalar)*:**
+   - Comisión liviana del **`2 %`** descontada atómicamente solo sobre transacciones internacionales en USDC + licencia B2B institucional para mercados artesanales provinciales, cooperativas de comercio justo y tiendas de museos.
 
 ---
 

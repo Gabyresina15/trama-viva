@@ -21,6 +21,41 @@ export interface ProductIterationLearning {
   after: string;
 }
 
+export interface SaltaInstitutionalActor {
+  actor: string;
+  legalFramework: string;
+  roleInTramaViva: string;
+  splitMode: string;
+  whyTheyAdopt: string;
+}
+
+export const saltaInstitutionalEcosystem: SaltaInstitutionalActor[] = [
+  {
+    actor: "Asociaciones y Cooperativas del Mercado Artesanal (ej. Caykus, Caimanta, La Estación)",
+    legalFramework: "Pliegos de Licitación Pública · Av. San Martín 2555 (exclusivo entidades asociativas)",
+    roleInTramaViva: "Usuario comercial directo · Opera el Panel de Sala (/sala)",
+    splitMode: "85 % Artesana (escrow) / 15 % Sala (en el acto)",
+    whyTheyAdopt:
+      "Cobra en 5 s el 15 % para sostener canon y luz en ventas a extranjeros y regalos post-venta, sube conversión en mostrador sin hablar inglés/portugués y automatiza la rendición ante 30–60 familias del interior.",
+  },
+  {
+    actor: "Feriantes productores de Paseo de los Poetas y Corredor Balcarce",
+    legalFramework: "Ordenanza Municipal N° 14.456 (prohibición estricta de reventa industrial)",
+    roleInTramaViva: "Usuario comercial directo en paño callejero nocturno",
+    splitMode: "100 % Directo al creador (0 % retención)",
+    whyTheyAdopt:
+      "Pregraba el relato en taller (evitando el ruido nocturno de peñas), diferencia su obra genuina frente a souvenirs importados y cobra USDC a turistas sin perder ~10,9 % en tarjetas extranjeras.",
+  },
+  {
+    actor: "Secretaría de Cultura de la Provincia y Casa de la Cultura (Caseros 460)",
+    legalFramework: "Ley Provincial N° 7.237 y Decreto N° 2.260/04 (Registro Provincial de Artesanos)",
+    roleInTramaViva: "Aliado institucional de aval y patrimonio (CERO custodia ni manejo de fondos públicos)",
+    splitMode: "Sin flujo estatal (auditoría pública SHA-256 + Carnet Ley 7.237)",
+    whyTheyAdopt:
+      "Digitaliza la fiscalización contra reventa sin inspectores extra y convierte cada obra expuesta en Casa de la Cultura en una cédula hablada trilingüe sin pasar por Tesorería estatal.",
+  },
+];
+
 export interface ExternalUsabilityCheck {
   id: string;
   profile: string;

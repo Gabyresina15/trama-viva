@@ -100,13 +100,12 @@ export default function EtiquetasPage() {
                 </div>
               </div>
 
-              {/* Leyenda bilingüe + línea editorial */}
+              {/* Leyenda trilingüe ES / EN / PT + línea editorial */}
               <div className="w-full border-t border-[#E6DACB] pt-2">
-                <p className="font-serif text-[12px] leading-snug font-medium text-[#2E241E] print:text-[9.5pt] print:leading-tight">
-                  Escaneá con la cámara de tu celular y escuchá la voz de quien
-                  hizo esta pieza ·{" "}
+                <p className="font-serif text-[12px] leading-snug font-medium text-[#2E241E] print:text-[9pt] print:leading-tight">
+                  Escaneá y escuchá la voz de quien hizo esta pieza ·{" "}
                   <span className="italic text-[#6B5B4E]">
-                    Scan to hear the artisan&apos;s voice
+                    Scan to hear the maker&apos;s voice · Escaneie para ouvir a voz
                   </span>
                 </p>
               </div>

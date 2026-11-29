@@ -133,10 +133,15 @@ async function HomeCatalogSection() {
                       {piece.passport.craftMetadata.title}
                     </div>
                   )}
-                  <div className="absolute top-3 left-3 flex gap-1.5">
+                  <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
                     <span className="rounded-full bg-[#1F1916]/80 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-[#F6F0E6] backdrop-blur-sm">
                       {piece.id}
                     </span>
+                    {(piece.supports?.length || 0) > 0 && (
+                      <span className="rounded-full bg-[#2B5B44]/95 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur-sm">
+                        ★ Destacada ({piece.supports.length})
+                      </span>
+                    )}
                     {piece.isDemoSeed && (
                       <span className="rounded-full bg-[#A64429]/90 px-2.5 py-1 text-[10px] font-medium text-white backdrop-blur-sm">
                         Muestra Demo
@@ -146,9 +151,16 @@ async function HomeCatalogSection() {
                 </div>
 
                 <div className="p-4">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-[#8C5B3E]">
-                    {piece.passport.craftMetadata.localityOrRegion || "Salta, Argentina"}
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-[#8C5B3E]">
+                      {piece.passport.craftMetadata.localityOrRegion || "Salta, Argentina"}
+                    </p>
+                    {piece.passport.craftMetadata.artisanMentionedName && (
+                      <span className="truncate text-[11px] font-medium text-[#2B5B44]">
+                        {piece.passport.craftMetadata.artisanMentionedName}
+                      </span>
+                    )}
+                  </div>
                   <h3 className="mt-1 font-serif text-xl font-semibold leading-snug text-[#1F1916] group-hover:text-[#A64429]">
                     {piece.passport.craftMetadata.title}
                   </h3>

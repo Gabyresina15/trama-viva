@@ -17,6 +17,9 @@ type UiCopy = {
   unlinkedDescription: string;
   recordVoice: (id: string) => string;
   createdBy: (name: string) => string;
+  viewCreatorStorefront: string;
+  customAmountLabel: string;
+  customAmountPlaceholder: string;
   demoBadge: string;
   playVoice: string;
   pauseVoice: string;
@@ -53,6 +56,9 @@ export const UI_COPY: Record<Language, UiCopy> = {
       "Sacale una foto a la artesanía y grabá 20 segundos con la voz de quien la creó para activar este código QR.",
     recordVoice: (id) => `Grabar la voz de ${id} ahora →`,
     createdBy: (name) => `Creada por ${name}`,
+    viewCreatorStorefront: "Ver vitrina del creador →",
+    customAmountLabel: "O ingresá el valor de la pieza en mostrador (USDC):",
+    customAmountPlaceholder: "Ej. 35",
     demoBadge: "Demo en Testnet",
     playVoice: "Escuchar voz",
     pauseVoice: "Pausar voz",
@@ -67,7 +73,7 @@ export const UI_COPY: Record<Language, UiCopy> = {
     technique: "Técnica",
     materials: "Materiales",
     makingTime: "Tiempo de labor",
-    supportTitle: "Enviar reconocimiento directo en dólares digitales",
+    supportTitle: "Pagar pieza en mostrador o enviar reconocimiento",
     supportDescription:
       "Sin cuentas bancarias locales ni intermediarios que retengan la plata: una sola operación reparte al instante y deja comprobante público.",
     splitRoles: {
@@ -102,6 +108,9 @@ export const UI_COPY: Record<Language, UiCopy> = {
       "Take a photo of the piece and record 20 seconds of its maker speaking to activate this QR code.",
     recordVoice: (id) => `Record the voice for ${id} now →`,
     createdBy: (name) => `Made by ${name}`,
+    viewCreatorStorefront: "View maker’s pieces →",
+    customAmountLabel: "Or enter full piece price at the counter (USDC):",
+    customAmountPlaceholder: "e.g. 35",
     demoBadge: "Testnet demo",
     playVoice: "Play voice recording",
     pauseVoice: "Pause voice recording",
@@ -116,7 +125,7 @@ export const UI_COPY: Record<Language, UiCopy> = {
     technique: "Technique",
     materials: "Materials",
     makingTime: "Time to make",
-    supportTitle: "Support the maker directly in digital dollars",
+    supportTitle: "Pay for this piece or support the maker directly",
     supportDescription:
       "No local bank account or intermediary holding the money: one transaction splits the payment instantly and creates a public receipt.",
     splitRoles: {
@@ -151,6 +160,9 @@ export const UI_COPY: Record<Language, UiCopy> = {
       "Tire uma foto da peça e grave 20 segundos da voz de quem a criou para ativar este código QR.",
     recordVoice: (id) => `Gravar agora a voz para ${id} →`,
     createdBy: (name) => `Criada por ${name}`,
+    viewCreatorStorefront: "Ver vitrine do criador →",
+    customAmountLabel: "Ou digite o valor da peça no balcão (USDC):",
+    customAmountPlaceholder: "Ex.: 35",
     demoBadge: "Demonstração na Testnet",
     playVoice: "Ouvir a gravação",
     pauseVoice: "Pausar a gravação",
@@ -165,7 +177,7 @@ export const UI_COPY: Record<Language, UiCopy> = {
     technique: "Técnica",
     materials: "Materiais",
     makingTime: "Tempo de produção",
-    supportTitle: "Apoie diretamente quem fez a peça em dólares digitais",
+    supportTitle: "Pagar pela peça ou apoiar quem a criou",
     supportDescription:
       "Sem conta bancária local nem intermediários retendo o dinheiro: uma única transação divide o pagamento na hora e gera um comprovante público.",
     splitRoles: {

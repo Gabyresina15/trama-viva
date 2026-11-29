@@ -122,9 +122,35 @@ export const PieceIdSchema = z
 
 export const SupportRequestSchema = z.object({
   pieceId: PieceIdSchema,
-  amountUsdc: z.number().min(0.5).max(250),
+  amountUsdc: z.number().min(0.5).max(500),
   supporterNote: z.string().max(140).optional(),
 });
+
+export const PieceMetadataPatchSchema = z.object({
+  title: z.string().min(2).max(120).optional(),
+  artisanMentionedName: z.string().max(80).nullable().optional(),
+  artisanRegistryId: z.string().max(60).nullable().optional(),
+  localityOrRegion: z.string().max(120).nullable().optional(),
+  category: CraftCategorySchema.optional(),
+  technique: z.string().max(140).nullable().optional(),
+  materials: z.array(z.string().max(60)).max(8).optional(),
+  estimatedMakingTime: z.string().max(80).nullable().optional(),
+  transcriptEs: z.string().min(1).max(2000).optional(),
+  en: z.string().min(1).max(2200).optional(),
+  pt: z.string().min(1).max(2200).optional(),
+});
+
+export type PieceMetadataPatch = z.infer<typeof PieceMetadataPatchSchema>;
+
+export function toCreatorSlug(nameOrFallback?: string | null): string {
+  const base = (nameOrFallback || "sala-colectiva-salta")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return base || "sala-colectiva-salta";
+}
 
 export const STROOPS_PER_USDC = BigInt(10_000_000);
 
@@ -232,6 +258,7 @@ export interface PieceRecord {
   sorobanSymbol: string;
   createdAt: string;
   isDemoSeed?: boolean;
+  artisanRegistryId?: string;
   splitPresetId: SplitPresetId;
   artisanBps: number;
   salaBps: number;

@@ -88,13 +88,17 @@ function pickSupportedAudioMime(): string {
 
 function CrearFormInner() {
   const searchParams = useSearchParams();
-  const initialId = searchParams.get("id")?.trim().toLowerCase() || "pieza-01";
+  const explicitIdParam = searchParams.get("id")?.trim().toLowerCase() || "";
+  const initialId = explicitIdParam || "pieza-02";
 
   const [pieceId, setPieceId] = useState(initialId);
+  const [occupiedIds, setOccupiedIds] = useState<string[]>([]);
   const [category, setCategory] = useState<CraftCategory>("textil");
   const [splitPresetId, setSplitPresetId] =
     useState<SplitPresetId>("sala_colectiva");
   const [hintTitle, setHintTitle] = useState("");
+  const [artisanName, setArtisanName] = useState("");
+  const [artisanRegistryId, setArtisanRegistryId] = useState("");
   const [locality, setLocality] = useState("");
   const [showOptionalFields, setShowOptionalFields] = useState(false);
 
@@ -117,11 +121,27 @@ function CrearFormInner() {
   const chunksRef = useRef<BlobPart[]>([]);
 
   useEffect(() => {
+    let active = true;
+    fetch("/api/pieces", { cache: "no-store" })
+      .then((r) => r.json() as Promise<{ pieces?: PieceRecord[] }>)
+      .then((data) => {
+        if (!active || !data.pieces) return;
+        const recorded = data.pieces
+          .filter((p) => !p.isDemoSeed)
+          .map((p) => p.id.toLowerCase());
+        setOccupiedIds(recorded);
+        if (!explicitIdParam) {
+          const firstFree = STICKER_PRESETS.find((s) => !recorded.includes(s));
+          if (firstFree) setPieceId(firstFree);
+        }
+      })
+      .catch(() => {});
     return () => {
+      active = false;
       if (timerRef.current) clearInterval(timerRef.current);
       streamRef.current?.getTracks().forEach((t) => t.stop());
     };
-  }, []);
+  }, [explicitIdParam]);
 
   async function startRecording() {
     setError(null);
@@ -210,6 +230,10 @@ function CrearFormInner() {
       form.append("category", category);
       form.append("splitPresetId", splitPresetId);
       if (hintTitle.trim()) form.append("hintTitle", hintTitle.trim());
+      if (artisanName.trim()) form.append("artisanName", artisanName.trim());
+      if (artisanRegistryId.trim()) {
+        form.append("artisanRegistryId", artisanRegistryId.trim());
+      }
       if (locality.trim()) form.append("locality", locality.trim());
       form.append("audio", audioBlob, "relato");
       if (photoBlob) {
@@ -384,21 +408,31 @@ function CrearFormInner() {
             1. Etiqueta QR de la pieza
           </label>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {STICKER_PRESETS.map((id) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setPieceId(id)}
-                className={`rounded-full px-3 py-1.5 font-mono text-xs transition ${
-                  pieceId === id
-                    ? "bg-[#1F1916] text-[#F6F0E6]"
-                    : "border border-[#D8C8B4] bg-white text-[#57493E] hover:border-[#1F1916]"
-                }`}
-              >
-                {id}
-              </button>
-            ))}
+            {STICKER_PRESETS.map((id) => {
+              const isOccupied = occupiedIds.includes(id);
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setPieceId(id)}
+                  className={`rounded-full px-3 py-1.5 font-mono text-xs transition ${
+                    pieceId === id
+                      ? "bg-[#1F1916] text-[#F6F0E6]"
+                      : isOccupied
+                      ? "border border-[#2B5B44]/40 bg-[#E9F2EC] text-[#1E4432]"
+                      : "border border-[#D8C8B4] bg-white text-[#57493E] hover:border-[#1F1916]"
+                  }`}
+                >
+                  {id} {isOccupied ? "· Activa" : ""}
+                </button>
+              );
+            })}
           </div>
+          {occupiedIds.includes(pieceId.trim().toLowerCase()) && (
+            <p className="mt-1.5 text-[11px] font-medium text-[#8A5229]">
+              Aviso: {pieceId} ya tiene una pieza activa. Si guardás acá, reemplazarás su grabación (o elegí una etiqueta libre arriba).
+            </p>
+          )}
           <input
             type="text"
             value={pieceId}
@@ -535,7 +569,7 @@ function CrearFormInner() {
           </p>
         </div>
 
-        {/* Notas manuales opcionales */}
+          {/* Notas manuales opcionales + Carnet Ley 7.237 */}
         <div className="mt-4">
           <button
             type="button"
@@ -544,10 +578,24 @@ function CrearFormInner() {
           >
             {showOptionalFields
               ? "Ocultar datos opcionales"
-              : "+ Agregar título o localidad manual (opcional)"}
+              : "+ Agregar nombre de artesano/a, Carnet Ley 7.237 o localidad (opcional)"}
           </button>
           {showOptionalFields && (
             <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+              <input
+                type="text"
+                value={artisanName}
+                onChange={(e) => setArtisanName(e.target.value)}
+                placeholder="Nombre de artesano/a (respaldo si no lo dice)"
+                className="rounded-xl border border-[#D8C8B4] bg-white px-3 py-2 text-xs"
+              />
+              <input
+                type="text"
+                value={artisanRegistryId}
+                onChange={(e) => setArtisanRegistryId(e.target.value)}
+                placeholder="N.º Carnet Registro Prov. Ley 7.237 (opcional)"
+                className="rounded-xl border border-[#D8C8B4] bg-white px-3 py-2 text-xs"
+              />
               <input
                 type="text"
                 value={hintTitle}

@@ -58,6 +58,10 @@ export async function POST(req: NextRequest) {
     const parsedCategory = CraftCategorySchema.safeParse(rawCategory);
 
     const hintTitle = (formData.get("hintTitle") as string | null)?.trim() || "";
+    const artisanName =
+      (formData.get("artisanName") as string | null)?.trim() || "";
+    const artisanRegistryId =
+      (formData.get("artisanRegistryId") as string | null)?.trim() || "";
     const locality = (formData.get("locality") as string | null)?.trim() || "";
     const manualTranscript =
       (formData.get("manualTranscript") as string | null)?.trim() || "";
@@ -94,6 +98,7 @@ export async function POST(req: NextRequest) {
       photoMimeType,
       manualCategory: parsedCategory.success ? parsedCategory.data : "textil",
       manualHintTitle: hintTitle || undefined,
+      manualArtisanName: artisanName || undefined,
       manualLocality: locality || undefined,
       manualTranscript: manualTranscript || undefined,
     });
@@ -130,6 +135,7 @@ export async function POST(req: NextRequest) {
       id: parsedId.data,
       sorobanSymbol: toSorobanPieceSymbol(parsedId.data),
       createdAt: new Date().toISOString(),
+      artisanRegistryId: artisanRegistryId || undefined,
       splitPresetId: preset.id,
       artisanBps: preset.artisanBps,
       salaBps: preset.salaBps,

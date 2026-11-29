@@ -3,10 +3,14 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import type { PieceRecord, SupportReceiptRecord } from "@/lib/types/trama";
+import {
+  toCreatorSlug,
+  type PieceRecord,
+  type SupportReceiptRecord,
+} from "@/lib/types/trama";
 import { LANGUAGE_OPTIONS, UI_COPY, type Language } from "./ui-copy";
 
-const AMOUNT_OPTIONS = [2, 5, 10];
+const AMOUNT_OPTIONS = [2, 5, 10, 25];
 
 type PieceLookup =
   | { status: "loading" | "unlinked" | "error" }
@@ -36,8 +40,18 @@ function PiecePublicInner({ pieceId, lang }: { pieceId: string; lang: Language }
   const [giftCopied, setGiftCopied] = useState(false);
 
   const [selectedAmount, setSelectedAmount] = useState<number>(5);
+  const [customAmountInput, setCustomAmountInput] = useState<string>("");
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState(false);
+
+  const parsedCustom = Number(customAmountInput.replace(",", "."));
+  const effectiveAmount =
+    customAmountInput.trim().length > 0 &&
+    Number.isFinite(parsedCustom) &&
+    parsedCustom >= 0.5 &&
+    parsedCustom <= 500
+      ? Math.round(parsedCustom * 100) / 100
+      : selectedAmount;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -77,7 +91,7 @@ function PiecePublicInner({ pieceId, lang }: { pieceId: string; lang: Language }
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           pieceId: lookup.piece.id,
-          amountUsdc: selectedAmount,
+          amountUsdc: effectiveAmount,
         }),
       });
       const data = (await res.json()) as {
@@ -162,8 +176,9 @@ function PiecePublicInner({ pieceId, lang }: { pieceId: string; lang: Language }
   const splitRoles = copy.splitRoles[piece.splitPresetId] || copy.splitRoles.sala_colectiva;
   const artisanPct = Math.round(piece.artisanBps / 100);
   const salaPct = Math.round(piece.salaBps / 100);
-  const artisanSharePreview = ((selectedAmount * piece.artisanBps) / 10000).toFixed(2);
-  const salaSharePreview = (selectedAmount - Number(artisanSharePreview)).toFixed(2);
+  const artisanSharePreview = ((effectiveAmount * piece.artisanBps) / 10000).toFixed(2);
+  const salaSharePreview = (effectiveAmount - Number(artisanSharePreview)).toFixed(2);
+  const creatorSlug = toCreatorSlug(craftMetadata.artisanMentionedName);
 
   const imgSrc = piece.photoFileName
     ? `/api/pieces/${piece.id}/media?kind=photo`
@@ -200,9 +215,20 @@ function PiecePublicInner({ pieceId, lang }: { pieceId: string; lang: Language }
             {craftMetadata.title}
           </h1>
           {craftMetadata.artisanMentionedName && (
-            <p className="mt-0.5 text-xs text-[#E8DACB]">
-              {copy.createdBy(craftMetadata.artisanMentionedName)}
-            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#E8DACB]">
+              <span>{copy.createdBy(craftMetadata.artisanMentionedName)}</span>
+              {piece.artisanRegistryId && (
+                <span className="rounded-full border border-[#E6D3BF]/40 bg-[#1F1916]/60 px-2 py-0.5 font-mono text-[10px] text-[#FDF9F3]">
+                  Reg. Ley 7.237 #{piece.artisanRegistryId}
+                </span>
+              )}
+              <Link
+                href={`/creador/${creatorSlug}`}
+                className="rounded-full bg-[#FDF9F3]/20 px-2.5 py-0.5 text-[11px] font-semibold text-white underline-offset-2 backdrop-blur-xs hover:bg-[#FDF9F3]/30 hover:underline"
+              >
+                {copy.viewCreatorStorefront}
+              </Link>
+            </div>
           )}
         </div>
       </div>
@@ -358,23 +384,55 @@ function PiecePublicInner({ pieceId, lang }: { pieceId: string; lang: Language }
             {copy.supportDescription}
           </p>
 
-          {/* Montos rápidos */}
-          <div className="mt-4 grid grid-cols-3 gap-2">
-            {AMOUNT_OPTIONS.map((amt) => (
-              <button
-                key={amt}
-                type="button"
-                aria-pressed={selectedAmount === amt}
-                onClick={() => setSelectedAmount(amt)}
-                className={`min-h-12 rounded-2xl border py-3 text-center text-sm font-semibold transition ${
-                  selectedAmount === amt
-                    ? "border-[#A64429] bg-[#A64429] text-white shadow-xs"
-                    : "border-[#D5C3AD] bg-white text-[#2E241E] hover:border-[#A64429]"
-                }`}
-              >
-                {amt} USDC
-              </button>
-            ))}
+          {/* Montos rápidos + Monto libre de mostrador */}
+          <div className="mt-4 grid grid-cols-4 gap-2">
+            {AMOUNT_OPTIONS.map((amt) => {
+              const isSelected = customAmountInput.trim() === "" && selectedAmount === amt;
+              return (
+                <button
+                  key={amt}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    setSelectedAmount(amt);
+                    setCustomAmountInput("");
+                  }}
+                  className={`min-h-12 rounded-2xl border py-3 text-center text-sm font-semibold transition ${
+                    isSelected
+                      ? "border-[#A64429] bg-[#A64429] text-white shadow-xs"
+                      : "border-[#D5C3AD] bg-white text-[#2E241E] hover:border-[#A64429]"
+                  }`}
+                >
+                  {amt} USDC
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-2.5 flex items-center justify-between gap-3 rounded-2xl border border-[#DFD2C0] bg-white/80 px-3.5 py-2">
+            <label
+              htmlFor="custom-usdc-input"
+              className="text-xs font-medium text-[#4B3E35]"
+            >
+              {copy.customAmountLabel}
+            </label>
+            <div className="flex items-center gap-1.5">
+              <input
+                id="custom-usdc-input"
+                type="number"
+                min={0.5}
+                max={500}
+                step="0.5"
+                inputMode="decimal"
+                value={customAmountInput}
+                onChange={(e) => setCustomAmountInput(e.target.value)}
+                placeholder={copy.customAmountPlaceholder}
+                className="w-24 rounded-xl border border-[#CBB8A1] bg-white px-2.5 py-1.5 text-right font-mono text-xs font-semibold text-[#1F1916] focus:border-[#A64429] focus:outline-none"
+              />
+              <span className="font-mono text-xs font-semibold text-[#5B4C40]">
+                USDC
+              </span>
+            </div>
           </div>
 
           {/* Barra transparente de reparto */}
@@ -428,7 +486,7 @@ function PiecePublicInner({ pieceId, lang }: { pieceId: string; lang: Language }
             disabled={paying}
             className="mt-4 min-h-12 w-full rounded-full bg-[#1F1916] px-6 py-4 text-sm font-semibold text-[#FDF9F3] shadow-sm transition hover:bg-[#382E28] disabled:opacity-60"
           >
-            {paying ? copy.sending : copy.send(selectedAmount)}
+            {paying ? copy.sending : copy.send(effectiveAmount)}
           </button>
 
           <p className="mt-2 text-center text-xs text-[#5B4C40]">

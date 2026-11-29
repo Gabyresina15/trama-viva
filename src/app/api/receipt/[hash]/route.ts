@@ -115,12 +115,13 @@ export async function GET(
         piece?.passportHashHex ||
         null,
       integrityVerified:
-        integrityVerified ||
-        Boolean(
-          liveChain.foundOnTestnet &&
-            liveChain.successful &&
-            liveChain.passportHashHex
-        ),
+        recomputedPassportHashHex !== null
+          ? integrityVerified
+          : Boolean(
+              liveChain.foundOnTestnet &&
+                liveChain.successful &&
+                liveChain.passportHashHex
+            ),
     },
   });
 }

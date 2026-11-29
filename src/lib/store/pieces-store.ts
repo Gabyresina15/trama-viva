@@ -1,8 +1,9 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { get, list, put } from "@vercel/blob";
+import { del, get, list, put } from "@vercel/blob";
 import {
+  PieceMetadataPatch,
   PieceRecord,
   SupportReceiptRecord,
   serializeCanonicalPackage,
@@ -485,7 +486,146 @@ export async function listPieces(): Promise<PieceRecord[]> {
     }
   }
 
-  return records.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  return records.sort((a, b) => {
+    const aSeed = Boolean(a.isDemoSeed);
+    const bSeed = Boolean(b.isDemoSeed);
+    if (aSeed !== bSeed) return aSeed ? 1 : -1;
+    return a.createdAt < b.createdAt ? 1 : -1;
+  });
+}
+
+export async function updatePieceMetadata(
+  id: string,
+  patch: PieceMetadataPatch
+): Promise<PieceRecord | null> {
+  const normalized = id.trim().toLowerCase();
+  const existing = await getPieceById(normalized);
+  if (!existing) return null;
+
+  const updated: PieceRecord = {
+    ...existing,
+    isDemoSeed: false,
+    artisanRegistryId:
+      patch.artisanRegistryId === null
+        ? undefined
+        : patch.artisanRegistryId !== undefined
+        ? patch.artisanRegistryId.trim() || undefined
+        : existing.artisanRegistryId,
+    passport: {
+      ...existing.passport,
+      transcriptEs:
+        patch.transcriptEs !== undefined
+          ? patch.transcriptEs
+          : existing.passport.transcriptEs,
+      translations: {
+        en:
+          patch.en !== undefined
+            ? patch.en
+            : existing.passport.translations.en,
+        pt:
+          patch.pt !== undefined
+            ? patch.pt
+            : existing.passport.translations.pt,
+      },
+      craftMetadata: {
+        ...existing.passport.craftMetadata,
+        title:
+          patch.title !== undefined
+            ? patch.title
+            : existing.passport.craftMetadata.title,
+        artisanMentionedName:
+          patch.artisanMentionedName !== undefined
+            ? patch.artisanMentionedName
+            : existing.passport.craftMetadata.artisanMentionedName,
+        localityOrRegion:
+          patch.localityOrRegion !== undefined
+            ? patch.localityOrRegion
+            : existing.passport.craftMetadata.localityOrRegion,
+        category:
+          patch.category !== undefined
+            ? patch.category
+            : existing.passport.craftMetadata.category,
+        technique:
+          patch.technique !== undefined
+            ? patch.technique
+            : existing.passport.craftMetadata.technique,
+        materials:
+          patch.materials !== undefined
+            ? patch.materials
+            : existing.passport.craftMetadata.materials,
+        estimatedMakingTime:
+          patch.estimatedMakingTime !== undefined
+            ? patch.estimatedMakingTime
+            : existing.passport.craftMetadata.estimatedMakingTime,
+      },
+    },
+  };
+
+  if (isVercelBlobEnabled()) {
+    if (existing.isDemoSeed) {
+      const seedAudio =
+        DEMO_SEEDS[normalized]?.().audio || generateSeedDemoWavBuffer();
+      return savePieceWithMedia({
+        record: updated,
+        audioBuffer: seedAudio,
+        audioExt: "wav",
+      });
+    }
+    await put(
+      `pieces/${normalized}/piece.json`,
+      JSON.stringify(updated, null, 2),
+      {
+        access: "private",
+        addRandomSuffix: false,
+        allowOverwrite: true,
+        contentType: "application/json",
+      }
+    );
+    return updated;
+  }
+
+  if (existing.isDemoSeed) {
+    const seedAudio =
+      DEMO_SEEDS[normalized]?.().audio || generateSeedDemoWavBuffer();
+    return savePieceWithMedia({
+      record: updated,
+      audioBuffer: seedAudio,
+      audioExt: "wav",
+    });
+  }
+
+  const root = await getStorageRoot();
+  const pieceDir = path.join(root, "pieces", normalized);
+  await fs.mkdir(pieceDir, { recursive: true });
+  await fs.writeFile(
+    path.join(pieceDir, "piece.json"),
+    JSON.stringify(updated, null, 2),
+    "utf-8"
+  );
+  return updated;
+}
+
+export async function deletePieceById(id: string): Promise<boolean> {
+  const normalized = id.trim().toLowerCase();
+  if (DEMO_SEEDS[normalized]) {
+    // Las piezas semilla demostrativas no se borran definitivamente, pero si tenían copia guardada vuelve al seed limpio
+  }
+
+  if (isVercelBlobEnabled()) {
+    const { blobs } = await list({ prefix: `pieces/${normalized}/` });
+    if (blobs.length === 0) return false;
+    await del(blobs.map((b) => b.url));
+    return true;
+  }
+
+  const root = await getStorageRoot();
+  const pieceDir = path.join(root, "pieces", normalized);
+  try {
+    await fs.rm(pieceDir, { recursive: true, force: true });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export async function appendSupportReceipt(

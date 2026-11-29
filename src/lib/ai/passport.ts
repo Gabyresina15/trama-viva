@@ -10,6 +10,7 @@ interface ExtractPassportInput {
   photoBuffer?: Buffer;
   photoMimeType?: string;
   manualHintTitle?: string;
+  manualArtisanName?: string;
   manualCategory?: CraftCategory;
   manualLocality?: string;
   manualTranscript?: string;
@@ -111,6 +112,7 @@ async function structurePassportWithLlm(params: {
   photoMimeType?: string;
   manualCategory?: CraftCategory;
   manualHintTitle?: string;
+  manualArtisanName?: string;
   manualLocality?: string;
 }): Promise<{
   passport: CulturalPassport | null;
@@ -148,15 +150,16 @@ async function structurePassportWithLlm(params: {
       ]
     : [{ model: configuredModel || "muse-spark-1.3" }];
 
-  const systemPrompt = `Sos un archivista cultural del Mercado Artesanal de Salta.
-A partir del relato oral transcripto de un artesano/a (y opcionalmente la foto de la pieza), devolvé EXCLUSIVAMENTE un objeto JSON válido sin bloques markdown.
-${SALTA_CRAFT_VOCAB_PROMPT}
+  const systemPrompt = `Sos un curador y archivista cultural especializado en artesanías tradicionales de Salta y el Noroeste Argentino (NOA).
+Tu tarea es transformar la transcripción automática (STT) del relato oral de un artesano/a —y opcionalmente la foto de su obra— en EXCLUSIVAMENTE un objeto JSON válido sin bloques markdown.
+${SALTA_CRAFT_VOCAB_PROMPT}, virola, calabaza, palo santo, roble, torneado.
 
-Reglas estrictas:
-1. NO inventes datos que no estén en el relato ni se vean claramente en la imagen. Si no menciona su nombre, localidad, técnica o tiempo, poné null en ese campo y agregá qué faltó en qualityCheck.missingCriticalInfo.
-2. Mantené transcriptEs fiel a la primera persona del artesano/a.
-3. Traducí con calidez y fidelidad a inglés (translations.en) y portugués (translations.pt) para turistas extranjeros, conservando términos propios como "chaguar", "simbol" o nombres de parajes.
-4. JAMÁS incluyas precios, montos, wallets ni porcentajes.
+Reglas estrictas de curaduría y veracidad:
+1. FIDELIDAD SIN ALUCINACIÓN: Prohibido inventar nombres propios, parajes, tiempos de elaboración o materiales que no estén dichos en el relato ni indicados en puesto. Si falta un dato, devolvé null y listalo en Español en qualityCheck.missingCriticalInfo (ej. "tiempo estimado de elaboración").
+2. EDICIÓN ORAL RESPETUOSA (transcriptEs): Conservá la primera persona y los giros regionales genuinos del artesano/a, pero limpiá disfluencias puras del micrófono (muletillas repetidas como "eh", "em", "este", "mmm", o falsos arranques fonéticos truncos del STT como "mane, madera" -> "madera") para que su palabra se lea con la dignidad que merece su oficio.
+3. TRADUCCIÓN MUSEOGRÁFICA CÁLIDA (translations.en y translations.pt): Traducí con naturalidad y respeto cultural para viajeros internacionales. JAMÁS traduzcas muletillas ("um", "uh", "hum"). Conservá términos patrimoniales como "chaguar", "simbol", "mate" o nombres de parajes.
+4. TÉCNICA ARTESANAL (craftMetadata.technique): Si nombra la técnica (ej. "telar criollo"), usala. Si describe claramente cómo está compuesta la pieza sin usar el término académico (ej. mate de madera de roble con calabaza y acero), describí con sobriedad ese trabajo ("Trabajo artesanal en madera de roble, calabaza y acero"); si no hay indicio alguno, usá null.
+5. JAMÁS incluyas precios, montos, wallets ni porcentajes.
 
 Estructura JSON exacta requerida:
 {
@@ -180,6 +183,7 @@ Estructura JSON exacta requerida:
 
   const userText = [
     `Relato oral del artesano/a (ES): "${params.transcriptEs}"`,
+    params.manualArtisanName ? `Nombre de artesano/a registrado en puesto: "${params.manualArtisanName}"` : "",
     params.manualHintTitle ? `Título sugerido en puesto: "${params.manualHintTitle}"` : "",
     params.manualCategory ? `Rubro seleccionado: "${params.manualCategory}"` : "",
     params.manualLocality ? `Origen indicado en puesto: "${params.manualLocality}"` : "",
@@ -356,6 +360,7 @@ export function buildFallbackPassport(input: {
   transcriptEs?: string | null;
   category?: CraftCategory;
   hintTitle?: string;
+  artisanName?: string;
   locality?: string;
 }): CulturalPassport {
   const category = input.category || "textil";
@@ -378,7 +383,7 @@ export function buildFallbackPassport(input: {
     },
     craftMetadata: {
       title,
-      artisanMentionedName: null,
+      artisanMentionedName: input.artisanName?.trim() || null,
       localityOrRegion: locality,
       category,
       technique: labels.es,
@@ -433,10 +438,18 @@ export async function extractCulturalPassport(
       photoMimeType: input.photoMimeType,
       manualCategory: input.manualCategory,
       manualHintTitle: input.manualHintTitle,
+      manualArtisanName: input.manualArtisanName,
       manualLocality: input.manualLocality,
     });
 
     if (structured.passport && structured.source) {
+      if (
+        !structured.passport.craftMetadata.artisanMentionedName &&
+        input.manualArtisanName?.trim()
+      ) {
+        structured.passport.craftMetadata.artisanMentionedName =
+          input.manualArtisanName.trim();
+      }
       diagnostics.llmSucceeded = true;
       diagnostics.llmModelUsed = structured.modelUsed;
       return {
@@ -453,6 +466,7 @@ export async function extractCulturalPassport(
       transcriptEs: transcript,
       category: input.manualCategory,
       hintTitle: input.manualHintTitle,
+      artisanName: input.manualArtisanName,
       locality: input.manualLocality,
     }),
     aiSource: "manual_fallback",
