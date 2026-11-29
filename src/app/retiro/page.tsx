@@ -12,14 +12,22 @@ type Limits = {
   fee_fixed?: number;
   fee_percent?: number;
 };
-type Transfer = { id: string; url: string; account: string; canSend: boolean; requestedAmount: string };
-type AnchorInfo = Record<Operation, Limits> & { transfer?: Transfer & { operation: Operation } };
-type TransferStatus = {
+type Transfer = { id: string; url: string; account: string; canSend: boolean; requestedAmount: string; operation: Operation };
+type TrackedTransfer = Transfer & { source: "started" | "restored" };
+type TransferAmounts = {
   status: string;
   amount_in?: string | number | null;
   amount_in_asset?: string | null;
+  amount_out?: string | number | null;
+  amount_out_asset?: string | null;
   amount_fee?: string | number | null;
   fee_details?: { total: string | number; asset: string } | null;
+  stellar_transaction_id?: string | null;
+};
+type Receipt = TransferAmounts & { id: string; operation: Operation };
+type AnchorInfo = Record<Operation, Limits> & { transfer?: Transfer; receipt?: Receipt };
+type TransferStatus = TransferAmounts & {
+  terminal: boolean;
   withdraw_anchor_account?: string | null;
   withdraw_memo?: string | null;
   withdraw_memo_type?: string | null;
@@ -43,7 +51,6 @@ const labels: Record<string, string> = {
   too_small: "El monto es menor al mínimo",
   too_large: "El monto supera el máximo",
 };
-const finalStatuses = new Set(["completed", "refunded", "expired", "error", "no_market", "too_small", "too_large"]);
 const money = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 7 });
 const amountPattern = /^\d{1,7}(?:\.\d{1,7})?$/;
 
@@ -56,21 +63,35 @@ export default function RetiroPage() {
 }
 
 function RetiroDemo() {
-  const suggestedAmount = useSearchParams().get("amount");
-  const [operation, setOperation] = useState<Operation>("withdraw");
-  const [amount, setAmount] = useState(suggestedAmount && amountPattern.test(suggestedAmount) && Number(suggestedAmount) > 0
+  const search = useSearchParams();
+  const operation = search.get("mode") === "deposit" ? "deposit" : "withdraw";
+  const suggestedAmount = search.get("amount");
+  const amount = suggestedAmount && amountPattern.test(suggestedAmount) && Number(suggestedAmount) > 0
     ? suggestedAmount
-    : "5");
+    : "5";
+  return <RetiroForm key={`${operation}:${amount}`} initialOperation={operation} initialAmount={amount} />;
+}
+
+function RetiroForm({ initialOperation, initialAmount }: { initialOperation: Operation; initialAmount: string }) {
+  const [operation, setOperation] = useState(initialOperation);
+  const [amount, setAmount] = useState(initialAmount);
   const [info, setInfo] = useState<Record<Operation, Limits> | null>(null);
-  const [transfer, setTransfer] = useState<Transfer | null>(null);
+  const [transfer, setTransfer] = useState<TrackedTransfer | null>(null);
   const [status, setStatus] = useState<TransferStatus | null>(null);
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [error, setError] = useState("");
   const [statusError, setStatusError] = useState("");
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
   const [paymentError, setPaymentError] = useState("");
   const [paymentHash, setPaymentHash] = useState("");
-  const awaitingPayment = status?.status === "pending_user_transfer_start" && Boolean(status.withdraw_anchor_account);
+  const visibleTransfer = transfer && (transfer.source === "started" || status) ? transfer : null;
+  const shownStatus = receipt ?? status;
+  const panel = receipt ?? visibleTransfer;
+  const stellarHash = receipt?.stellar_transaction_id?.split(",")
+    .map((hash) => hash.trim()).find((hash) => /^[a-f0-9]{64}$/i.test(hash)) || paymentHash;
+  const awaitingPayment = visibleTransfer?.operation === "withdraw" &&
+    status?.status === "pending_user_transfer_start" && Boolean(status.withdraw_anchor_account);
   const limits = info?.[operation];
   const normalizedAmount = amount.trim().replace(",", ".");
   const value = Number(normalizedAmount);
@@ -85,14 +106,11 @@ function RetiroDemo() {
     fetch("/api/anchor", { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error();
-        const { transfer: activeTransfer, ...limits }: AnchorInfo = await response.json();
+        const { transfer: activeTransfer, receipt: savedReceipt, ...limits }: AnchorInfo = await response.json();
         if (controller.signal.aborted) return;
         setInfo(limits);
-        if (activeTransfer) {
-          setOperation(activeTransfer.operation);
-          setAmount(activeTransfer.requestedAmount);
-          setTransfer(activeTransfer);
-        }
+        if (savedReceipt) setReceipt(savedReceipt);
+        if (activeTransfer) setTransfer({ ...activeTransfer, source: "restored" });
       })
       .catch(() => {
         if (!controller.signal.aborted) setError("No pudimos consultar el ancla. Recargá la página para reintentar.");
@@ -104,6 +122,8 @@ function RetiroDemo() {
     if (!transfer) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
+    let tracking = transfer.source === "started";
+    const trackedOperation = transfer.operation;
     async function poll(id: string) {
       try {
         const response = await fetch(`/api/anchor?id=${encodeURIComponent(id)}`, { signal: controller.signal });
@@ -111,11 +131,21 @@ function RetiroDemo() {
         if (controller.signal.aborted) return;
         if (!response.ok) {
           setStatusError(data.error ?? "No pudimos actualizar el estado.");
-          if (response.status === 403) return;
+          if (response.status === 403) {
+            if (!tracking) setTransfer(null);
+            return;
+          }
         } else {
+          if (data.terminal) {
+            setReceipt({ ...data, id, operation: trackedOperation });
+            setTransfer(null);
+            setStatus(null);
+            setStatusError("");
+            return;
+          }
+          tracking = true;
           setStatus(data);
           setStatusError("");
-          if (finalStatuses.has(data.status)) return;
         }
       } catch {
         if (controller.signal.aborted) return;
@@ -140,6 +170,7 @@ function RetiroDemo() {
     setPaymentHash("");
     setTransfer(null);
     setStatus(null);
+    setReceipt(null);
     try {
       const response = await fetch("/api/anchor", {
         method: "POST",
@@ -148,7 +179,7 @@ function RetiroDemo() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
-      setTransfer({ ...data, requestedAmount: normalizedAmount });
+      setTransfer({ ...data, operation, requestedAmount: normalizedAmount, source: "started" });
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : "No pudimos iniciar la operación.");
     } finally {
@@ -240,41 +271,49 @@ function RetiroDemo() {
 
         {error && <p role="alert" className="mt-3 text-sm text-[#8E2B1D]">{error}</p>}
 
-        {transfer && (
-          <div className="mt-6 space-y-3 rounded-2xl border border-[#2B5B44]/35 bg-white p-4">
-            <a href={transfer.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#2B5B44] underline">
-              Abrir formulario del ancla en otra ventana ↗
-            </a>
-            {(!status || status.status === "incomplete") && status?.amount_in == null && (
+        {panel && (
+          <section aria-labelledby="transfer-title" className="mt-6 space-y-3 rounded-2xl border border-[#2B5B44]/35 bg-white p-4">
+            <h2 id="transfer-title" className="font-semibold text-[#1F1916]">
+              {receipt ? "Resultado" : "Seguimiento"}: {panel.operation === "withdraw" ? "retiro" : "carga"} de prueba
+            </h2>
+            {visibleTransfer && (
+              <a href={visibleTransfer.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#2B5B44] underline">
+                Abrir formulario del ancla en otra ventana ↗
+              </a>
+            )}
+            {visibleTransfer && (!status || status.status === "incomplete") && status?.amount_in == null && (
               <p className="text-sm text-[#57493E]">
-                Si el formulario pide el monto, ingresá {transfer.requestedAmount} USDC de prueba.
+                Si el formulario pide el monto, ingresá {visibleTransfer.requestedAmount} USDC de prueba.
               </p>
             )}
             <div role="status" className="text-sm text-[#1E4432]">
-              <strong>Estado: </strong>{status ? labels[status.status] ?? status.status : "Consultando…"}
-              {status?.amount_in != null && (
-                <p>Monto de entrada informado por el ancla: {money.format(Number(status.amount_in))} {status.amount_in_asset?.split(":")[1] ?? "USDC"}.</p>
+              <strong>Estado: </strong>{shownStatus ? labels[shownStatus.status] ?? shownStatus.status : "Consultando…"}
+              {shownStatus?.amount_in != null && (
+                <p>Monto de entrada informado por el ancla: {money.format(Number(shownStatus.amount_in))} {shownStatus.amount_in_asset?.split(":")[1] ?? shownStatus.amount_in_asset ?? "USDC"}.</p>
               )}
-              {status?.fee_details && (
-                <p>Comisión informada por el ancla: {status.fee_details.total} ({status.fee_details.asset.split(":")[1] ?? status.fee_details.asset}).</p>
+              {receipt?.amount_out != null && (
+                <p>Monto de salida informado por el ancla: {money.format(Number(receipt.amount_out))} {receipt.amount_out_asset?.split(":")[1] ?? receipt.amount_out_asset}.</p>
               )}
-              {!status?.fee_details && status?.amount_fee != null && (
-                <p>Comisión informada por el ancla: {status.amount_fee}.</p>
+              {shownStatus?.fee_details && (
+                <p>Comisión informada por el ancla: {shownStatus.fee_details.total} ({shownStatus.fee_details.asset.split(":")[1] ?? shownStatus.fee_details.asset}).</p>
+              )}
+              {!shownStatus?.fee_details && shownStatus?.amount_fee != null && (
+                <p>Comisión informada por el ancla: {shownStatus.amount_fee}.</p>
               )}
               {statusError && <p className="text-[#8E2B1D]">{statusError}</p>}
             </div>
-            {awaitingPayment && (
+            {visibleTransfer && awaitingPayment && (
               <div className="space-y-2 text-sm text-[#57493E]">
                 <p className="break-all">Destino Testnet: {status?.withdraw_anchor_account}</p>
                 {status?.withdraw_memo != null && (
                   <p className="break-all">Memo ({status.withdraw_memo_type}): {status.withdraw_memo}</p>
                 )}
-                {!transfer.canSend ? (
+                {!visibleTransfer.canSend ? (
                   <p>Para enviar desde Trama Viva, configurá una cuenta Testnet y cargala con USDC de prueba antes de iniciar el retiro.</p>
                 ) : !paymentHash && (
                   <button
                     type="button"
-                    onClick={() => void sendPayment(transfer.id)}
+                    onClick={() => void sendPayment(visibleTransfer.id)}
                     disabled={sending}
                     className="rounded-full bg-[#2B5B44] px-4 py-2 font-semibold text-white hover:bg-[#214735] disabled:opacity-50"
                   >
@@ -283,14 +322,18 @@ function RetiroDemo() {
                 )}
               </div>
             )}
-            {paymentHash && <p role="status" className="break-all text-xs text-[#1E4432]">Pago enviado en Testnet: {paymentHash}</p>}
+            {stellarHash && (
+              <a href={`https://stellar.expert/explorer/testnet/tx/${stellarHash}`} className="text-sm font-semibold text-[#2B5B44] underline">
+                Ver transacción en Stellar Testnet ↗
+              </a>
+            )}
             {paymentError && <p role="alert" className="text-sm text-[#8E2B1D]">{paymentError}</p>}
             <details className="text-xs text-[#57493E]">
               <summary>Datos de la operación de prueba</summary>
-              <p className="mt-1 break-all">Cuenta Testnet: {transfer.account}</p>
-              <p className="mt-1 break-all">ID: {transfer.id}</p>
+              {visibleTransfer && <p className="mt-1 break-all">Cuenta Testnet: {visibleTransfer.account}</p>}
+              <p className="mt-1 break-all">ID: {panel.id}</p>
             </details>
-          </div>
+          </section>
         )}
 
         <div className="mt-6 border-t border-[#D8C8B4] pt-4 text-sm leading-relaxed text-[#5B4C40]">
